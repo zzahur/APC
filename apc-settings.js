@@ -1,4 +1,1 @@
-/* Paste the link to your AP Physics C Google Sheet between the quotes.
-   The Sheet needs tabs named "APC Fall Calendar" and "APC Spring Calendar",
-   shared as "Anyone with the link can view". Keep student names out of it. */
-window.APC_SHEET = "";
+window.APC_SHEET = "https://docs.google.com/spreadsheets/d/1dYMEUREl6M9lMg1dherHcNNBa8ZhXp9GUKRnWSEJ0Gk/edit?gid=554613783#gid=554613783";
