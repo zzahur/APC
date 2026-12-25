@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tumble Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap"><style>*{box-sizing:border-box;margin:0}:root{--navy:#071338;--deep:#0d1f55;--gold:#f0b429;--sky:#8fd0f7;--mute:#b9c6e6;--line:rgba(255,255,255,.16)}
+body{font:400 16px/1.45 "Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;background:var(--navy);color:#fff;-webkit-font-smoothing:antialiased}
+header{padding:16px clamp(14px,2.4vw,24px) 10px}h1{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em}header p{color:var(--mute);max-width:70ch;margin-top:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;padding:0 clamp(14px,2.4vw,24px) 14px}
+.stage{min-width:0;display:grid;gap:10px;align-content:start}canvas{display:block;width:100%;background:#040b24;touch-action:none}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+aside{display:grid;gap:12px;align-content:start}.c label{display:flex;justify-content:space-between;gap:8px;font-size:15px}.c output{font-weight:700;color:var(--sky);white-space:nowrap}
+input[type=range]{width:100%;height:28px;accent-color:var(--gold);background:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px}button,select{font:700 15px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);min-height:44px;padding:8px 14px;cursor:pointer}button:hover{background:rgba(255,255,255,.24)}button.go{background:var(--gold);color:#0c1733;border-color:var(--gold)}button[aria-pressed=true]{background:#dce8f7;color:#0c1733}select{width:100%;background:#0d1f55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}.chk input{width:20px;height:20px;accent-color:var(--gold)}
+dl.read{display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:3px solid var(--gold);background:var(--deep);padding:11px 13px;font-size:15px}dt{color:var(--mute)}dd{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+details{margin:0 clamp(14px,2.4vw,24px) 18px;background:#fff;color:#0c1733}summary{padding:13px 18px;font-weight:700;cursor:pointer;font-size:17px;color:#102a6e}details>div{padding:0 18px 16px;max-width:76ch}details p{margin:8px 0}details ol{padding-left:22px}details li{margin:6px 0}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}</style></head><body>
+<header><h1>Tumble Lab</h1><p>A box with three different rotational inertias, floating with no torque. Two of its axes spin cleanly. One never does.</p></header>
+<main><div class="stage"><canvas id="main"></canvas><div class="two"><canvas id="om"></canvas><canvas id="pol"></canvas></div></div><aside><div class="btns" id="btns"></div><div id="ctl" style="display:grid;gap:8px"></div><dl class="read" id="read" aria-live="off"></dl></aside></main>
+<details><summary>The physics, and what to investigate</summary><div><p>With no torque, <strong>L</strong> and the kinetic energy never change. But ω can wander, because L = Iω does not point along ω unless the body spins about a principal axis. The simulator solves Euler's equations with fourth-order Runge–Kutta and tracks the orientation as a quaternion.</p>
+<ol><li>Spin about axis 1, 2 and 3 with the same small nudge. Which one flips?</li><li>Measure the time between flips. Then make the nudge ten times smaller. Does the time grow by a factor of ten, or by a fixed amount? Relate this to e<sup>λt</sup>.</li><li>Make two of the sides equal. What happens to the flipping, and why?</li><li>The lower right graph shows the path of L as seen from the body. It is trapped on a curve where a sphere meets an ellipsoid. Which two conservation laws do those shapes stand for?</li></ol>
+</div></details>
+<script>
+const $=s=>document.querySelector(s),P={},cv={};let paused=false;
+const C={blue:'#6ea0ff',sky:'#8fd0f7',gold:'#f0b429',white:'#fff',mute:'#b9c6e6',line:'rgba(255,255,255,.18)',red:'#ff8f7a',green:'#7fe0b0'};
+const sig=(x,n=3)=>{if(!isFinite(x))return x>0?'∞':'-';if(x===0)return'0';const a=Math.abs(x);return a>=1e5||a<1e-3?x.toExponential(n-1).replace(/e([+-]\d+)/,(m,e)=>' × 10'+String(+e).replace(/[-\d]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻')):(+x.toPrecision(n)).toString()};
+/* a slider: id, name, min, max, step, start value, unit */
+function slider(id,name,min,max,step,val,unit,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}<output id="o_${id}"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">`;$('#ctl').append(d);const i=d.querySelector('input'),f=q=>{P[id]=+i.value;d.querySelector('output').textContent=(+(+i.value).toPrecision(4))+(unit?(/^[°%]/.test(unit)?'':' ')+unit:'');if(q)(on||changed)(id)};i.oninput=()=>f(1);f(0);return i}
+const setv=(id,v)=>{const i=$('#'+id);i.value=v;P[id]=+i.value;const o=$('#o_'+id);o.textContent=o.textContent.replace(/^[-\d.]+/,+(+i.value).toPrecision(4))};
+function check(id,name,val,on){const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox" id="${id}"${val?' checked':''}>${name}`;$('#ctl').append(l);P[id]=!!val;l.firstChild.onchange=e=>{P[id]=e.target.checked;(on||changed)(id)}}
+function choose(id,name,opts,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}</label><select id="${id}">${opts.map((o,i)=>`<option value="${i}">${o}</option>`)}</select>`;$('#ctl').append(d);P[id]=0;d.querySelector('select').onchange=e=>{P[id]=+e.target.value;(on||changed)(id)}}
+function button(t,f,go){let b=$('#btns');const e=document.createElement('button');e.textContent=t;if(go)e.className='go';e.onclick=()=>f(e);b.append(e);return e}
+function readout(o){$('#read').innerHTML=Object.entries(o).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+/* a canvas that stays sharp: g.w and g.h are in page pixels */
+function canvas(id,ratio,label){const c=$('#'+id);c.setAttribute('role','img');c.setAttribute('aria-label',label);const g=c.getContext('2d');cv[id]=g;g.fit=()=>{const w=c.clientWidth,h=Math.round(Math.max(150,w*ratio)),k=Math.min(2,devicePixelRatio||1);c.style.height=h+'px';if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}g.setTransform(k,0,0,k,0,0);g.w=w;g.h=h};g.fit();return g}
+const clear=g=>{g.clearRect(0,0,g.w,g.h);g.lineJoin='round';g.lineCap='round'};
+const line=(g,p,c,w=2,d)=>{g.beginPath();p.forEach((q,i)=>i&&q?g.lineTo(q[0],q[1]):q&&g.moveTo(q[0],q[1]));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.stroke();g.setLineDash([])};
+const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+const text=(g,t,x,y,c=C.white,a='left',s=14,b='')=>{g.font=`${b} ${s}px "Nunito Sans","Avenir Next",sans-serif`;g.textAlign=a;g.fillStyle=c;g.fillText(t,x,y)};
+function arrow(g,x,y,dx,dy,c,w=2.5){const L=Math.hypot(dx,dy);if(L<3)return;const a=Math.atan2(dy,dx),h=Math.min(11,L*.5);line(g,[[x,y],[x+dx*(1-h/L*.7),y+dy*(1-h/L*.7)]],c,w);g.beginPath();g.moveTo(x+dx,y+dy);for(const s of[-.42,.42])g.lineTo(x+dx-h*Math.cos(a+s),y+dy-h*Math.sin(a+s));g.closePath();g.fillStyle=c;g.fill()}
+const nice=r=>{const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+/* a graph. s = [{p:[[x,y]..],c,w,d,n}], o = {x0,x1,y0,y1,xl,yl} */
+function plot(g,s,o){clear(g);const L=50,B=34,T=26,R=12,W=g.w-L-R,H=g.h-T-B,X=x=>L+(x-o.x0)/(o.x1-o.x0)*W,Y=y=>T+H-(y-o.y0)/(o.y1-o.y0)*H;
+const tk=(a,b,n)=>{const q=nice((b-a)/n),r=[];for(let v=Math.ceil(a/q-1e-9)*q;v<=b+q*1e-6;v+=q)r.push(Math.abs(v)<q*1e-6?0:v);return r};
+for(const v of tk(o.x0,o.x1,Math.max(3,W/80))){line(g,[[X(v),T],[X(v),T+H]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),X(v),T+H+16,C.mute,'center',13)}
+for(const v of tk(o.y0,o.y1,4)){line(g,[[L,Y(v)],[L+W,Y(v)]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),L-6,Y(v)+4,C.mute,'right',13)}
+text(g,o.xl,L+W,g.h-3,C.white,'right',14);text(g,o.yl,8,16,C.white,'left',14);
+g.save();g.beginPath();g.rect(L,T-2,W+2,H+4);g.clip();for(const q of s)if(q.p.length)line(g,q.p.map(p=>p&&[X(p[0]),Y(p[1])]),q.c,q.w||2.2,q.d);g.restore();
+let x=g.w-R;for(const q of s.slice().reverse())if(q.n){text(g,q.n,x,16,q.c,'right',14,'700');x-=g.measureText(q.n).width+14}return{X,Y}}
+/* RK4 for y' = f(t, y) with y an array */
+const rk4=(f,t,y,h)=>{const a=f(t,y),b=f(t+h/2,y.map((v,i)=>v+h/2*a[i])),c=f(t+h/2,y.map((v,i)=>v+h/2*b[i])),d=f(t+h,y.map((v,i)=>v+h*c[i]));return y.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
+const span=(a,p=.08)=>{let l=Infinity,h=-Infinity;for(const v of a)if(isFinite(v)){if(v<l)l=v;if(v>h)h=v}if(!isFinite(l)||l===h){l=(isFinite(l)?l:0)-1;h=l+2}const d=(h-l)*p;return[l-d,h+d]};
+
+slider('a','Side a (longest)',.5,3,.05,2.4,'');slider('b','Side b',.3,3,.05,1.3,'');slider('c','Side c (thinnest)',.1,2,.05,.35,'');slider('W','Spin rate',1,8,.1,4,'rad/s');slider('n','Nudge',.001,.3,.001,.02,'rad/s');
+let ax=1;const B=[0,1,2].map(i=>button('Spin about '+(i+1),()=>{ax=i;B.forEach((b,j)=>b.setAttribute('aria-pressed',j===i));changed()}));B[1].setAttribute('aria-pressed',true);button('Pause',e=>{paused=!paused;e.textContent=paused?'Resume':'Pause'},1);
+const g=canvas('main',.6,'Tumbling box with its angular momentum and angular velocity'),o=canvas('om',.66,'Angular velocity components against time'),p=canvas('pol',.66,'Path of angular momentum in the body frame');
+let I,w,q,t,H,tr,L0,E0,perm,flips,sg;
+/* body axes are ordered so that I1 < I2 < I3 */
+function changed(k){if(k==='resize'){draw();return}const d=[P.a,P.b,P.c].sort((x,y)=>y-x),M=3;perm=d;I=[M/12*(d[1]**2+d[2]**2),M/12*(d[0]**2+d[2]**2),M/12*(d[0]**2+d[1]**2)];w=[P.n,P.n,P.n];w[ax]=P.W;q=[1,0,0,0];t=0;H=[];tr=[];flips=[];sg=1;const L=w.map((v,i)=>v*I[i]);L0=Math.hypot(...L);E0=w.reduce((s,v,i)=>s+I[i]*v*v/2,0);
+/* turn the body so L points straight up */
+const u=L.map(v=>v/L0);const c=u[1],x=[-u[2],0,u[0]],s=Math.hypot(...x),an=Math.acos(Math.max(-1,Math.min(1,c)));q=s<1e-9?(c>0?[1,0,0,0]:[0,1,0,0]):[Math.cos(an/2),...x.map(v=>v/s*Math.sin(an/2))];draw()}
+const f=(t,y)=>{const[a,b,c,q0,q1,q2,q3]=y;return[(I[1]-I[2])/I[0]*b*c,(I[2]-I[0])/I[1]*c*a,(I[0]-I[1])/I[2]*a*b,.5*(-q1*a-q2*b-q3*c),.5*(q0*a+q2*c-q3*b),.5*(q0*b-q1*c+q3*a),.5*(q0*c+q1*b-q2*a)]};
+const rot=v=>{const[a,b,c,d]=q,[x,y,z]=v;return[(1-2*(c*c+d*d))*x+2*(b*c-a*d)*y+2*(b*d+a*c)*z,2*(b*c+a*d)*x+(1-2*(b*b+d*d))*y+2*(c*d-a*b)*z,2*(b*d-a*c)*x+2*(c*d+a*b)*y+(1-2*(b*b+c*c))*z]};
+const cam=v=>{const a=.5,b=.32,x=v[0]*Math.cos(a)+v[2]*Math.sin(a),z=-v[0]*Math.sin(a)+v[2]*Math.cos(a),y=v[1]*Math.cos(b)-z*Math.sin(b),d=z*Math.cos(b)+v[1]*Math.sin(b);return[x,y,d]};
+window.frame=dt=>{for(let i=0;i<8;i++){let y=rk4(f,0,[...w,...q],dt/8);w=y.slice(0,3);q=y.slice(3);const n=Math.hypot(...q);q=q.map(v=>v/n)}t+=dt;if(Math.sign(w[ax])!==sg&&Math.abs(w[ax])>P.W*.5){sg=Math.sign(w[ax]);flips.push(t)}H.push([t,...w]);if(H.length>900)H.shift();tr.push(rot(w));if(tr.length>400)tr.shift();draw()};
+function draw(){if(!w)return;clear(g);const s=Math.min(g.w,g.h*1.5)*.135,cx=g.w/2,cy=g.h*.57,S=v=>{const c=cam(v);return[cx+c[0]*s,cy-c[1]*s,c[2]]},d=perm.map(v=>v/2);
+const F=[[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]].map(([k,e])=>{const i=(k+1)%3,j=(k+2)%3,p=[[1,1],[1,-1],[-1,-1],[-1,1]].map(([a,b])=>{const v=[0,0,0];v[k]=e*d[k];v[i]=a*d[i];v[j]=b*d[j];return S(rot(v))});const n=[0,0,0];n[k]=e;const N=cam(rot(n));return{p,z:N[2],k,e,l:Math.max(0,N[1]*.5+N[2]*.6+N[0]*.2)}}).filter(f=>f.z>0);
+const O=tr.map(v=>S(v.map(x=>x/P.W*2.1)));line(g,O,'rgba(143,208,247,.55)',1.6);
+for(const f of F){g.beginPath();f.p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();const base=f.k===2?(f.e>0?[240,180,41]:[31,79,191]):[185,198,230],k=.45+.6*f.l;g.fillStyle=`rgb(${base.map(v=>Math.min(255,v*k)|0)})`;g.fill();g.strokeStyle='#071338';g.lineWidth=1.5;g.stroke()}
+const L=S([0,2.35,0]);arrow(g,cx,cy,L[0]-cx,L[1]-cy,C.gold,4);text(g,'L',L[0]+10,L[1]+10,C.gold,'left',20,'800');const W=S(rot(w).map(x=>x/P.W*2.1));arrow(g,cx,cy,W[0]-cx,W[1]-cy,C.sky,3.5);text(g,'ω',W[0]+10,W[1]+4,C.sky,'left',20,'800');
+text(g,['1','2','3'][ax]+(ax===1?': the middle inertia':ax?': the largest inertia':': the smallest inertia'),14,24,C.white,'left',16,'700');
+const T=Math.max(12,t),m=Math.max(P.W*1.15,...w.map(Math.abs));plot(o,[0,1,2].map(i=>({p:H.map(h=>[h[0],h[i+1]]),c:[C.red,C.white,C.green][i],n:'ω'+'₁₂₃'[i]})),{x0:T-12,x1:T,y0:-m,y1:m,xl:'t (s)',yl:'rad/s'});
+clear(p);const R=Math.min(p.w,p.h)*.38,px=p.w/2,py=p.h*.54,V=v=>{const c=cam([v[0],v[1],v[2]]);return[px+c[0]*R,py-c[1]*R,c[2]]};p.beginPath();p.arc(px,py,R,0,7);p.fillStyle='#0d1f55';p.fill();
+/* curves of constant energy on the sphere of constant L */
+for(let k=0;k<26;k++){const z=k<13?[Math.cos(k/13*Math.PI),Math.sin(k/13*Math.PI),0]:[0,Math.sin((k-13)/13*Math.PI),Math.cos((k-13)/13*Math.PI)];let y=z.map((v,i)=>v*L0/I[i]);const h=3/L0*I[0]*.02,pt=[];const e=(t,y)=>f(t,[...y,1,0,0,0]).slice(0,3);for(let i=0;i<260;i++){y=rk4(e,0,y,h);const c=V(y.map((v,i)=>v*I[i]/L0));pt.push(c[2]>0?c:null)}line(p,pt,'rgba(185,198,230,.4)',1)}
+const Q=H.map(h=>{const c=V([1,2,3].map(i=>h[i]*I[i-1]/L0));return c[2]>0?c:null});line(p,Q,C.gold,2.5);const l=V(w.map((v,i)=>v*I[i]/L0));dot(p,l[0],l[1],6,l[2]>0?C.white:'rgba(255,255,255,.35)');text(p,'L seen from the body',8,16,C.white,'left',14);
+const E=w.reduce((s,v,i)=>s+I[i]*v*v/2,0),l2=(I[2]-I[1])*(I[1]-I[0])/I[0]/I[2];readout({'I₁, I₂, I₃':I.map(v=>v.toFixed(2)).join(', '),'Kinetic energy':E.toFixed(4)+' J','Change in energy':Math.abs((E/E0-1)*100).toFixed(4)+'%','|L|':Math.hypot(...w.map((v,i)=>v*I[i])).toFixed(4),'Growth rate λ':ax===1?(P.W*Math.sqrt(Math.max(0,l2))).toFixed(3)+' /s':'none, it oscillates','Flips':flips.length+(flips.length>1?', every '+((flips.at(-1)-flips[0])/(flips.length-1)).toFixed(2)+' s':'')})}
+
+
+let last=0;const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused&&window.frame)frame(dt);requestAnimationFrame(loop)};
+let tid;const re=()=>{Object.values(cv).forEach(g=>g.fit());changed('resize');clearTimeout(tid);tid=setTimeout(()=>parent!==window&&parent.postMessage(JSON.stringify({subject:'lti.frameResize',height:Math.ceil(document.body.scrollHeight)+20}),'*'),120)};
+new ResizeObserver(re).observe($('.stage'));$('details').addEventListener('toggle',re);changed('start');requestAnimationFrame(loop);
+</script></body></html>

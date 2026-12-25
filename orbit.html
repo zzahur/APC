@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap"><style>*{box-sizing:border-box;margin:0}:root{--navy:#071338;--deep:#0d1f55;--gold:#f0b429;--sky:#8fd0f7;--mute:#b9c6e6;--line:rgba(255,255,255,.16)}
+body{font:400 16px/1.45 "Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;background:var(--navy);color:#fff;-webkit-font-smoothing:antialiased}
+header{padding:16px clamp(14px,2.4vw,24px) 10px}h1{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em}header p{color:var(--mute);max-width:70ch;margin-top:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;padding:0 clamp(14px,2.4vw,24px) 14px}
+.stage{min-width:0;display:grid;gap:10px;align-content:start}canvas{display:block;width:100%;background:#040b24;touch-action:none}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+aside{display:grid;gap:12px;align-content:start}.c label{display:flex;justify-content:space-between;gap:8px;font-size:15px}.c output{font-weight:700;color:var(--sky);white-space:nowrap}
+input[type=range]{width:100%;height:28px;accent-color:var(--gold);background:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px}button,select{font:700 15px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);min-height:44px;padding:8px 14px;cursor:pointer}button:hover{background:rgba(255,255,255,.24)}button.go{background:var(--gold);color:#0c1733;border-color:var(--gold)}button[aria-pressed=true]{background:#dce8f7;color:#0c1733}select{width:100%;background:#0d1f55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}.chk input{width:20px;height:20px;accent-color:var(--gold)}
+dl.read{display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:3px solid var(--gold);background:var(--deep);padding:11px 13px;font-size:15px}dt{color:var(--mute)}dd{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+details{margin:0 clamp(14px,2.4vw,24px) 18px;background:#fff;color:#0c1733}summary{padding:13px 18px;font-weight:700;cursor:pointer;font-size:17px;color:#102a6e}details>div{padding:0 18px 16px;max-width:76ch}details p{margin:8px 0}details ol{padding-left:22px}details li{margin:6px 0}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}</style></head><body>
+<header><h1>Orbit Lab</h1><p>Launch a planet, then change the law of gravity itself. See why only two force laws make every bound orbit close.</p></header>
+<main><div class="stage"><canvas id="main"></canvas><div class="two"><canvas id="eff"></canvas><canvas id="rad"></canvas></div></div><aside><div class="btns" id="btns"></div><div id="ctl" style="display:grid;gap:8px"></div><dl class="read" id="read" aria-live="off"></dl></aside></main>
+<details><summary>The physics, and what to investigate</summary><div><p>The planet starts at r = 1 and moves sideways. The unit of speed is the circular-orbit speed there. The force is F = 1/r<sup>n</sup>, so n = 2 is Newton's gravity. The effective potential U<sub>eff</sub> = L²/2mr² + U(r) turns the orbit into motion in one dimension.</p>
+<ol><li>With n = 2, find the launch speed that just escapes. Compare it with √2.</li><li>Turn on equal areas. Which conservation law keeps the wedges the same size? Does it still hold when n is not 2?</li><li>Set the speed to 0.97 and n to 2.5. Measure the angle between closest approaches. The theory for near-circular orbits gives 360°/√(3 − n).</li><li>Set n = 3 and try to launch any stable orbit. Use the U<sub>eff</sub> graph to explain what goes wrong.</li><li>Set n = −1, a spring-like force. The orbit closes again. What is different about where the center sits?</li></ol>
+</div></details>
+<script>
+const $=s=>document.querySelector(s),P={},cv={};let paused=false;
+const C={blue:'#6ea0ff',sky:'#8fd0f7',gold:'#f0b429',white:'#fff',mute:'#b9c6e6',line:'rgba(255,255,255,.18)',red:'#ff8f7a',green:'#7fe0b0'};
+const sig=(x,n=3)=>{if(!isFinite(x))return x>0?'∞':'-';if(x===0)return'0';const a=Math.abs(x);return a>=1e5||a<1e-3?x.toExponential(n-1).replace(/e([+-]\d+)/,(m,e)=>' × 10'+String(+e).replace(/[-\d]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻')):(+x.toPrecision(n)).toString()};
+/* a slider: id, name, min, max, step, start value, unit */
+function slider(id,name,min,max,step,val,unit,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}<output id="o_${id}"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">`;$('#ctl').append(d);const i=d.querySelector('input'),f=q=>{P[id]=+i.value;d.querySelector('output').textContent=(+(+i.value).toPrecision(4))+(unit?(/^[°%]/.test(unit)?'':' ')+unit:'');if(q)(on||changed)(id)};i.oninput=()=>f(1);f(0);return i}
+const setv=(id,v)=>{const i=$('#'+id);i.value=v;P[id]=+i.value;const o=$('#o_'+id);o.textContent=o.textContent.replace(/^[-\d.]+/,+(+i.value).toPrecision(4))};
+function check(id,name,val,on){const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox" id="${id}"${val?' checked':''}>${name}`;$('#ctl').append(l);P[id]=!!val;l.firstChild.onchange=e=>{P[id]=e.target.checked;(on||changed)(id)}}
+function choose(id,name,opts,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}</label><select id="${id}">${opts.map((o,i)=>`<option value="${i}">${o}</option>`)}</select>`;$('#ctl').append(d);P[id]=0;d.querySelector('select').onchange=e=>{P[id]=+e.target.value;(on||changed)(id)}}
+function button(t,f,go){let b=$('#btns');const e=document.createElement('button');e.textContent=t;if(go)e.className='go';e.onclick=()=>f(e);b.append(e);return e}
+function readout(o){$('#read').innerHTML=Object.entries(o).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+/* a canvas that stays sharp: g.w and g.h are in page pixels */
+function canvas(id,ratio,label){const c=$('#'+id);c.setAttribute('role','img');c.setAttribute('aria-label',label);const g=c.getContext('2d');cv[id]=g;g.fit=()=>{const w=c.clientWidth,h=Math.round(Math.max(150,w*ratio)),k=Math.min(2,devicePixelRatio||1);c.style.height=h+'px';if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}g.setTransform(k,0,0,k,0,0);g.w=w;g.h=h};g.fit();return g}
+const clear=g=>{g.clearRect(0,0,g.w,g.h);g.lineJoin='round';g.lineCap='round'};
+const line=(g,p,c,w=2,d)=>{g.beginPath();p.forEach((q,i)=>i&&q?g.lineTo(q[0],q[1]):q&&g.moveTo(q[0],q[1]));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.stroke();g.setLineDash([])};
+const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+const text=(g,t,x,y,c=C.white,a='left',s=14,b='')=>{g.font=`${b} ${s}px "Nunito Sans","Avenir Next",sans-serif`;g.textAlign=a;g.fillStyle=c;g.fillText(t,x,y)};
+function arrow(g,x,y,dx,dy,c,w=2.5){const L=Math.hypot(dx,dy);if(L<3)return;const a=Math.atan2(dy,dx),h=Math.min(11,L*.5);line(g,[[x,y],[x+dx*(1-h/L*.7),y+dy*(1-h/L*.7)]],c,w);g.beginPath();g.moveTo(x+dx,y+dy);for(const s of[-.42,.42])g.lineTo(x+dx-h*Math.cos(a+s),y+dy-h*Math.sin(a+s));g.closePath();g.fillStyle=c;g.fill()}
+const nice=r=>{const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+/* a graph. s = [{p:[[x,y]..],c,w,d,n}], o = {x0,x1,y0,y1,xl,yl} */
+function plot(g,s,o){clear(g);const L=50,B=34,T=26,R=12,W=g.w-L-R,H=g.h-T-B,X=x=>L+(x-o.x0)/(o.x1-o.x0)*W,Y=y=>T+H-(y-o.y0)/(o.y1-o.y0)*H;
+const tk=(a,b,n)=>{const q=nice((b-a)/n),r=[];for(let v=Math.ceil(a/q-1e-9)*q;v<=b+q*1e-6;v+=q)r.push(Math.abs(v)<q*1e-6?0:v);return r};
+for(const v of tk(o.x0,o.x1,Math.max(3,W/80))){line(g,[[X(v),T],[X(v),T+H]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),X(v),T+H+16,C.mute,'center',13)}
+for(const v of tk(o.y0,o.y1,4)){line(g,[[L,Y(v)],[L+W,Y(v)]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),L-6,Y(v)+4,C.mute,'right',13)}
+text(g,o.xl,L+W,g.h-3,C.white,'right',14);text(g,o.yl,8,16,C.white,'left',14);
+g.save();g.beginPath();g.rect(L,T-2,W+2,H+4);g.clip();for(const q of s)if(q.p.length)line(g,q.p.map(p=>p&&[X(p[0]),Y(p[1])]),q.c,q.w||2.2,q.d);g.restore();
+let x=g.w-R;for(const q of s.slice().reverse())if(q.n){text(g,q.n,x,16,q.c,'right',14,'700');x-=g.measureText(q.n).width+14}return{X,Y}}
+/* RK4 for y' = f(t, y) with y an array */
+const rk4=(f,t,y,h)=>{const a=f(t,y),b=f(t+h/2,y.map((v,i)=>v+h/2*a[i])),c=f(t+h/2,y.map((v,i)=>v+h/2*b[i])),d=f(t+h,y.map((v,i)=>v+h*c[i]));return y.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
+const span=(a,p=.08)=>{let l=Infinity,h=-Infinity;for(const v of a)if(isFinite(v)){if(v<l)l=v;if(v>h)h=v}if(!isFinite(l)||l===h){l=(isFinite(l)?l:0)-1;h=l+2}const d=(h-l)*p;return[l-d,h+d]};
+
+slider('v','Launch speed',.3,1.6,.005,.8,'× circular');slider('n','Force exponent n',-1,3.4,.05,2,'');check('ar','Show equal areas',0);
+button('Pause',e=>{paused=!paused;e.textContent=paused?'Resume':'Pause'},1);button('Relaunch',()=>changed());
+const g=canvas('main',.68,'Orbit seen from above'),e=canvas('eff',.66,'Effective potential'),r=canvas('rad',.66,'Radius against time');
+let y,t,H,ps,msg,W,area;const U=x=>Math.abs(P.n-1)<1e-6?Math.log(x):-1/((P.n-1)*x**(P.n-1)),f=(t,y)=>{const q=Math.hypot(y[0],y[1]),k=-1/q**(P.n+1);return[y[2],y[3],k*y[0],k*y[1]]};
+function changed(k){if(k!=='resize'){y=[1,0,0,P.v];t=0;H=[[0,1,0,1,0]];ps=[];msg='';W=[]}draw()}
+let ang=0;
+window.frame=dt=>{if(msg)return;const n=60,sp=1.7;for(let i=0;i<n;i++){const a=Math.hypot(y[0],y[1]),h=Math.min(dt*sp/n,.004*a**((P.n+1)/2)+1e-6),v0=y[0]*y[2]+y[1]*y[3],o=y;y=rk4(f,t,y,h);t+=h;const b=Math.hypot(y[0],y[1]),v1=y[0]*y[2]+y[1]*y[3],L=H.at(-1);const d=Math.atan2(o[0]*y[1]-o[1]*y[0],o[0]*y[0]+o[1]*y[1]);ang=(t<=h*1.5?0:ang)+d;if(v0<0&&v1>=0)ps.push([ang,t]);if(b<.03){msg='The planet fell into the center.';break}if(b>9){msg='The planet left the map.';break}if(t-L[0]>.02)H.push([t,y[0],y[1],b,ang])}if(H.length>9000)H.shift();draw()};
+function draw(){clear(g);const R=Math.max(1.15,...H.map(h=>Math.abs(h[3])))*1.08,s=Math.min(g.w,g.h)/2/R,cx=g.w/2,cy=g.h/2,X=x=>cx+x*s,Y=v=>cy-v*s;g.beginPath();g.arc(cx,cy,s,0,7);g.strokeStyle=C.line;g.lineWidth=1.5;g.setLineDash([5,6]);g.stroke();g.setLineDash([]);
+if(P.ar){const st=.35;for(let k=0;k*st*2<t&&k<60;k++){const w=H.filter(h=>h[0]>=k*st*2&&h[0]<=k*st*2+st);if(w.length<2)continue;g.beginPath();g.moveTo(cx,cy);w.forEach(h=>g.lineTo(X(h[1]),Y(h[2])));g.closePath();g.fillStyle='rgba(240,180,41,.28)';g.fill()}}
+line(g,H.map(h=>[X(h[1]),Y(h[2])]),C.blue,2);const gl=g.createRadialGradient(cx,cy,0,cx,cy,34);gl.addColorStop(0,'rgba(240,180,41,.9)');gl.addColorStop(1,'rgba(240,180,41,0)');g.fillStyle=gl;g.fillRect(cx-34,cy-34,68,68);dot(g,cx,cy,9,C.gold);
+arrow(g,X(y[0]),Y(y[1]),y[2]*45,-y[3]*45,C.sky,3);dot(g,X(y[0]),Y(y[1]),8,C.white);if(msg)text(g,msg,cx,24,C.red,'center',16,'700');text(g,'dashed: circular orbit',12,g.h-12,C.mute,'left',13);
+const L=P.v,E=.5*P.v**2+U(1),V=x=>L*L/2/x/x+U(x),x1=Math.max(2.4,Math.min(6,R)),c=[...Array(300)].map((_,i)=>{const x=.12+i/299*(x1-.12);return[x,V(x)]}),near=c.filter(p=>p[0]>.45).map(p=>p[1]),lo=Math.min(E,...near),d=Math.max(.35,E-lo,.5*(V(1)-lo)),q=plot(e,[{p:c.map(p=>Math.abs(p[1])<50?p:null),c:C.white,n:'Ueff'},{p:[[0,E],[x1,E]],c:C.gold,d:[6,5],n:'E'}],{x0:0,x1,y0:lo-d*.6,y1:E+d*1.4,xl:'r',yl:'Energy'});const b=Math.hypot(y[0],y[1]);dot(e,q.X(Math.min(b,x1)),q.Y(E),6,C.sky);
+const T=Math.max(30,t);plot(r,[{p:H.filter(h=>h[0]>T-30).map(h=>[h[0],h[3]]),c:C.sky}],{x0:T-30,x1:T,y0:0,y1:R,xl:'t',yl:'r'});
+const o={'Radius':b.toFixed(3),'Speed':Math.hypot(y[2],y[3]).toFixed(3),'Angular momentum':(y[0]*y[3]-y[1]*y[2]).toFixed(5),'Energy':(.5*(y[2]**2+y[3]**2)+U(b)).toFixed(5)};if(Math.abs(P.n-2)<1e-6)o['Eccentricity']=Math.abs(P.v**2-1).toFixed(3);if(ps.length>1){const k=ps.length-1;o['Angle between closest points']=((ps[k][0]-ps[0][0])/k*180/Math.PI).toFixed(1)+'°'}o['Theory, near-circular']=P.n<3?(360/Math.sqrt(3-P.n)).toFixed(1)+'°':'unstable';readout(o)}
+
+
+let last=0;const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused&&window.frame)frame(dt);requestAnimationFrame(loop)};
+let tid;const re=()=>{Object.values(cv).forEach(g=>g.fit());changed('resize');clearTimeout(tid);tid=setTimeout(()=>parent!==window&&parent.postMessage(JSON.stringify({subject:'lti.frameResize',height:Math.ceil(document.body.scrollHeight)+20}),'*'),120)};
+new ResizeObserver(re).observe($('.stage'));$('details').addEventListener('toggle',re);changed('start');requestAnimationFrame(loop);
+</script></body></html>

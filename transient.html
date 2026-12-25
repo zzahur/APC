@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Transient Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap"><style>*{box-sizing:border-box;margin:0}:root{--navy:#071338;--deep:#0d1f55;--gold:#f0b429;--sky:#8fd0f7;--mute:#b9c6e6;--line:rgba(255,255,255,.16)}
+body{font:400 16px/1.45 "Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;background:var(--navy);color:#fff;-webkit-font-smoothing:antialiased}
+header{padding:16px clamp(14px,2.4vw,24px) 10px}h1{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em}header p{color:var(--mute);max-width:70ch;margin-top:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;padding:0 clamp(14px,2.4vw,24px) 14px}
+.stage{min-width:0;display:grid;gap:10px;align-content:start}canvas{display:block;width:100%;background:#040b24;touch-action:none}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+aside{display:grid;gap:12px;align-content:start}.c label{display:flex;justify-content:space-between;gap:8px;font-size:15px}.c output{font-weight:700;color:var(--sky);white-space:nowrap}
+input[type=range]{width:100%;height:28px;accent-color:var(--gold);background:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px}button,select{font:700 15px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);min-height:44px;padding:8px 14px;cursor:pointer}button:hover{background:rgba(255,255,255,.24)}button.go{background:var(--gold);color:#0c1733;border-color:var(--gold)}button[aria-pressed=true]{background:#dce8f7;color:#0c1733}select{width:100%;background:#0d1f55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}.chk input{width:20px;height:20px;accent-color:var(--gold)}
+dl.read{display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:3px solid var(--gold);background:var(--deep);padding:11px 13px;font-size:15px}dt{color:var(--mute)}dd{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+details{margin:0 clamp(14px,2.4vw,24px) 18px;background:#fff;color:#0c1733}summary{padding:13px 18px;font-weight:700;cursor:pointer;font-size:17px;color:#102a6e}details>div{padding:0 18px 16px;max-width:76ch}details p{margin:8px 0}details ol{padding-left:22px}details li{margin:6px 0}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}</style></head><body>
+<header><h1>Transient Lab</h1><p>Throw the switch and watch charge, current and energy settle. Swap the capacitor for an inductor to see the mirror image.</p></header>
+<main><div class="stage"><canvas id="main"></canvas><div class="two"><canvas id="vol"></canvas><canvas id="en"></canvas></div></div><aside><div class="btns" id="btns"></div><div id="ctl" style="display:grid;gap:8px"></div><dl class="read" id="read" aria-live="off"></dl></aside></main>
+<details><summary>The physics, and what to investigate</summary><div><p>With the switch closed, the capacitor sees R₁ and R₂ in parallel, so τ = R₁R₂C/(R₁ + R₂). With it open only R₂ is left, so τ = R₂C. For the inductor, τ = L ÷ R with the same two resistances. The energy graph shows where the battery's energy has gone.</p>
+<ol><li>Enter the values from Unit 7, Problem Set II, Problem 4. Check the final voltage and both time constants.</li><li>Just after the switch closes, an empty capacitor acts like a wire. What does an inductor act like? What about after a long time?</li><li>Switch to the inductor, wait, then open the switch. Compare the voltage spike with the battery's voltage. What sets its size?</li><li>Raise R₂ to its largest value. What fraction of the battery's energy ends up in the capacitor? Does it depend on R₁?</li></ol>
+</div></details>
+<script>
+const $=s=>document.querySelector(s),P={},cv={};let paused=false;
+const C={blue:'#6ea0ff',sky:'#8fd0f7',gold:'#f0b429',white:'#fff',mute:'#b9c6e6',line:'rgba(255,255,255,.18)',red:'#ff8f7a',green:'#7fe0b0'};
+const sig=(x,n=3)=>{if(!isFinite(x))return x>0?'∞':'-';if(x===0)return'0';const a=Math.abs(x);return a>=1e5||a<1e-3?x.toExponential(n-1).replace(/e([+-]\d+)/,(m,e)=>' × 10'+String(+e).replace(/[-\d]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻')):(+x.toPrecision(n)).toString()};
+/* a slider: id, name, min, max, step, start value, unit */
+function slider(id,name,min,max,step,val,unit,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}<output id="o_${id}"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">`;$('#ctl').append(d);const i=d.querySelector('input'),f=q=>{P[id]=+i.value;d.querySelector('output').textContent=(+(+i.value).toPrecision(4))+(unit?(/^[°%]/.test(unit)?'':' ')+unit:'');if(q)(on||changed)(id)};i.oninput=()=>f(1);f(0);return i}
+const setv=(id,v)=>{const i=$('#'+id);i.value=v;P[id]=+i.value;const o=$('#o_'+id);o.textContent=o.textContent.replace(/^[-\d.]+/,+(+i.value).toPrecision(4))};
+function check(id,name,val,on){const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox" id="${id}"${val?' checked':''}>${name}`;$('#ctl').append(l);P[id]=!!val;l.firstChild.onchange=e=>{P[id]=e.target.checked;(on||changed)(id)}}
+function choose(id,name,opts,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}</label><select id="${id}">${opts.map((o,i)=>`<option value="${i}">${o}</option>`)}</select>`;$('#ctl').append(d);P[id]=0;d.querySelector('select').onchange=e=>{P[id]=+e.target.value;(on||changed)(id)}}
+function button(t,f,go){let b=$('#btns');const e=document.createElement('button');e.textContent=t;if(go)e.className='go';e.onclick=()=>f(e);b.append(e);return e}
+function readout(o){$('#read').innerHTML=Object.entries(o).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+/* a canvas that stays sharp: g.w and g.h are in page pixels */
+function canvas(id,ratio,label){const c=$('#'+id);c.setAttribute('role','img');c.setAttribute('aria-label',label);const g=c.getContext('2d');cv[id]=g;g.fit=()=>{const w=c.clientWidth,h=Math.round(Math.max(150,w*ratio)),k=Math.min(2,devicePixelRatio||1);c.style.height=h+'px';if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}g.setTransform(k,0,0,k,0,0);g.w=w;g.h=h};g.fit();return g}
+const clear=g=>{g.clearRect(0,0,g.w,g.h);g.lineJoin='round';g.lineCap='round'};
+const line=(g,p,c,w=2,d)=>{g.beginPath();p.forEach((q,i)=>i&&q?g.lineTo(q[0],q[1]):q&&g.moveTo(q[0],q[1]));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.stroke();g.setLineDash([])};
+const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+const text=(g,t,x,y,c=C.white,a='left',s=14,b='')=>{g.font=`${b} ${s}px "Nunito Sans","Avenir Next",sans-serif`;g.textAlign=a;g.fillStyle=c;g.fillText(t,x,y)};
+function arrow(g,x,y,dx,dy,c,w=2.5){const L=Math.hypot(dx,dy);if(L<3)return;const a=Math.atan2(dy,dx),h=Math.min(11,L*.5);line(g,[[x,y],[x+dx*(1-h/L*.7),y+dy*(1-h/L*.7)]],c,w);g.beginPath();g.moveTo(x+dx,y+dy);for(const s of[-.42,.42])g.lineTo(x+dx-h*Math.cos(a+s),y+dy-h*Math.sin(a+s));g.closePath();g.fillStyle=c;g.fill()}
+const nice=r=>{const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+/* a graph. s = [{p:[[x,y]..],c,w,d,n}], o = {x0,x1,y0,y1,xl,yl} */
+function plot(g,s,o){clear(g);const L=50,B=34,T=26,R=12,W=g.w-L-R,H=g.h-T-B,X=x=>L+(x-o.x0)/(o.x1-o.x0)*W,Y=y=>T+H-(y-o.y0)/(o.y1-o.y0)*H;
+const tk=(a,b,n)=>{const q=nice((b-a)/n),r=[];for(let v=Math.ceil(a/q-1e-9)*q;v<=b+q*1e-6;v+=q)r.push(Math.abs(v)<q*1e-6?0:v);return r};
+for(const v of tk(o.x0,o.x1,Math.max(3,W/80))){line(g,[[X(v),T],[X(v),T+H]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),X(v),T+H+16,C.mute,'center',13)}
+for(const v of tk(o.y0,o.y1,4)){line(g,[[L,Y(v)],[L+W,Y(v)]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),L-6,Y(v)+4,C.mute,'right',13)}
+text(g,o.xl,L+W,g.h-3,C.white,'right',14);text(g,o.yl,8,16,C.white,'left',14);
+g.save();g.beginPath();g.rect(L,T-2,W+2,H+4);g.clip();for(const q of s)if(q.p.length)line(g,q.p.map(p=>p&&[X(p[0]),Y(p[1])]),q.c,q.w||2.2,q.d);g.restore();
+let x=g.w-R;for(const q of s.slice().reverse())if(q.n){text(g,q.n,x,16,q.c,'right',14,'700');x-=g.measureText(q.n).width+14}return{X,Y}}
+/* RK4 for y' = f(t, y) with y an array */
+const rk4=(f,t,y,h)=>{const a=f(t,y),b=f(t+h/2,y.map((v,i)=>v+h/2*a[i])),c=f(t+h/2,y.map((v,i)=>v+h/2*b[i])),d=f(t+h,y.map((v,i)=>v+h*c[i]));return y.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
+const span=(a,p=.08)=>{let l=Infinity,h=-Infinity;for(const v of a)if(isFinite(v)){if(v<l)l=v;if(v>h)h=v}if(!isFinite(l)||l===h){l=(isFinite(l)?l:0)-1;h=l+2}const d=(h-l)*p;return[l-d,h+d]};
+
+let on=false,t=0,x=0,H=[],Eb=0,E1=0,E2=0,ph=[0,0,0];
+choose('ty','Part under test',['Capacitor','Inductor'],()=>{const L=P.ty;relabel();reset()});slider('e','Battery',1,24,.5,24,'V',()=>{});slider('r1','R₁',1,100,1,12,'kΩ',()=>{});slider('r2','R₂',1,100,1,36,'kΩ',()=>{});slider('c','C',.5,20,.5,5,'µF',()=>{});slider('sp','Slow motion',5,200,5,50,'× slower',()=>{});
+function relabel(){const L=P.ty,s=(id,u,n)=>{const l=$('label[for='+id+']');if(n)l.firstChild.textContent=n;$('#o_'+id).textContent=P[id]+' '+u;const i=$('#'+id);i.oninput=()=>{P[id]=+i.value;$('#o_'+id).textContent=P[id]+' '+u}};s('r1',L?'Ω':'kΩ');s('r2',L?'Ω':'kΩ');s('c',L?'× 0.1 H':'µF',L?'L':'C')}
+const sb=button('Close the switch',()=>{on=!on;sb.textContent=on?'Open the switch':'Close the switch';draw()},1);button('Reset',()=>reset());button('Pause',e=>{paused=!paused;e.textContent=paused?'Resume':'Pause'});
+const reset=()=>{on=false;t=0;x=0;H=[];Eb=E1=E2=0;sb.textContent='Close the switch';draw()};
+const g=canvas('main',.46,'Circuit diagram with moving charge'),v=canvas('vol',.62,'Voltage and current against time'),n=canvas('en',.62,'Energy against time');
+/* SI values. x is the capacitor voltage or the inductor current */
+const par=()=>P.ty?{a:P.r1,b:P.r2,k:P.c/10}:{a:P.r1*1e3,b:P.r2*1e3,k:P.c*1e-6};
+function st(){const{a,b,k}=par(),e=P.e;let V,I1,I2,I3,tau,fin;if(!P.ty){V=x;I1=on?(e-V)/a:0;I2=V/b;I3=I1-I2;tau=(on?a*b/(a+b):b)*k;fin=on?e*b/(a+b):0}else{V=on?(e*b-x*a*b)/(a+b):-x*b;I1=on?(e-V)/a:0;I2=V/b;I3=x;tau=k/(on?a*b/(a+b):b);fin=on?e/a:0}return{V,I1,I2,I3,tau,fin,U:.5*k*x*x}}
+function changed(w){if(!sb)return;draw()}
+window.frame=dt=>{const N=40,h=dt/P.sp/N;for(let i=0;i<N;i++){const s=st(),{a,b}=par();Eb+=(on?P.e*s.I1:0)*h/2;E1+=s.I1**2*a*h/2;E2+=s.I2**2*b*h/2;x=s.fin+(x-s.fin)*Math.exp(-h/s.tau);const q=st();Eb+=(on?P.e*q.I1:0)*h/2;E1+=q.I1**2*a*h/2;E2+=q.I2**2*b*h/2;t+=h}const s=st();H.push([t,s.V,s.I1,s.I3,Eb,s.U,E1,E2]);if(H.length>4000)H=H.filter((_,i)=>i%2===0);ph=ph.map((p,i)=>p+[s.I1,s.I2,s.I3][i]/(P.e/par().a)*dt*90);draw()};
+function draw(){const s=st();clear(g);const W=g.w,h=g.h,x0=W*.14,x1=W*.55,x2=W*.86,y0=h*.2,y1=h*.84,w=C.white,m=(a,b)=>(a+b)/2;
+const seg=(p,k)=>line(g,p,'#c9d6f5',3),flow=(p,o,I)=>{if(Math.abs(I)<1e-12)return;let L=0;const d=p.slice(1).map((q,i)=>{const l=Math.hypot(q[0]-p[i][0],q[1]-p[i][1]);L+=l;return l});for(let a=((o%26)+26)%26;a<L;a+=26){let r=a,i=0;while(i<d.length&&r>d[i]){r-=d[i];i++}if(i>=d.length)break;const f=r/d[i];dot(g,p[i][0]+f*(p[i+1][0]-p[i][0]),p[i][1]+f*(p[i+1][1]-p[i][1]),4,C.gold)}};
+const top=[[x1,y0],[x2,y0]],my=m(y0,y1);seg([[x0,my+12],[x0,y1],[x2,y1]]);seg([[x0,my-12],[x0,y0]]);seg([[W*.31,y0],[x1,y0],[x2,y0]]);seg([[x1,y0],[x1,y1]]);seg([[x2,y0],[x2,y1]]);const sx=W*.22;seg([[x0,y0],[sx-18,y0]]);seg([[sx+18,y0],[W*.31,y0]]);
+line(g,[[sx-18,y0],on?[sx+18,y0]:[sx+12,y0-24]],C.gold,4);dot(g,sx-18,y0,5,C.gold);dot(g,sx+18,y0,5,C.gold);
+flow([[x0,my],[x0,y0],[x1,y0]],ph[0],s.I1);flow([[x1,y1],[x0,y1],[x0,my]],ph[0],s.I1);const A=P.ty?s.I3:s.I3;flow([[x1,y0],[x1,y1]],ph[2],s.I3);flow([[x1,y0],[x2,y0],[x2,y1],[x1,y1]],ph[1],s.I2);
+const box=(cx,cy,vert,t)=>{g.fillStyle='#040b24';const a=vert?16:62,b=vert?62:18;g.fillRect(cx-a/2-2,cy-b/2-2,a+4,b+4);const z=[];for(let i=0;i<=12;i++){const f=i/12-.5,o=(i===0||i===12)?0:(i%2?9:-9);z.push(vert?[cx+o,cy+f*58]:[cx+f*58,cy+o])}line(g,z,w,3);text(g,t,vert?cx+20:cx,vert?cy+5:cy-20,w,vert?'left':'center',16,'700')};
+box(W*.42,y0,false,'R₁');box(x2,my,true,'R₂');g.fillStyle='#040b24';g.fillRect(x0-24,my-10,48,20);line(g,[[x0-22,my-10],[x0+22,my-10]],w,3);line(g,[[x0-11,my+10],[x0+11,my+10]],w,6);text(g,P.e+' V',x0+30,my+5,w,'left',16,'700');
+if(P.ty){g.fillStyle='#040b24';g.fillRect(x1-14,my-36,28,72);g.beginPath();g.moveTo(x1,my-36);for(let i=0;i<4;i++)g.arc(x1,my-27+i*18,9,-Math.PI/2,Math.PI/2);g.strokeStyle=w;g.lineWidth=3;g.stroke();text(g,'L',x1-14,my+5,w,'right',16,'700')}else{g.fillStyle='#040b24';g.fillRect(x1-26,my-8,52,16);const c=Math.min(1,x/P.e);line(g,[[x1-24,my-8],[x1+24,my-8]],`rgb(255,${255-150*c|0},${255-170*c|0})`,5);line(g,[[x1-24,my+8],[x1+24,my+8]],`rgb(${255-170*c|0},${255-120*c|0},255)`,5);text(g,'C',x1-34,my+5,w,'right',16,'700')}
+const T=Math.max(5*Math.max(s.tau,1e-9),t),ms=q=>q*1e3,Ik=P.ty?1:1e3,iu=P.ty?'A':'mA',vy=span([0,P.e,...H.map(q=>q[1])]),im=Math.max(...H.map(q=>Math.abs(q[2])),...H.map(q=>Math.abs(q[3])),P.e/par().a)*Ik,sc=vy[1]/im;plot(v,[{p:H.map(q=>[ms(q[0]),q[1]]),c:C.sky,w:3,n:'V'},{p:H.map(q=>[ms(q[0]),q[2]*Ik*sc*.9]),c:C.gold,n:'I₁'},{p:H.map(q=>[ms(q[0]),q[3]*Ik*sc*.9]),c:C.red,n:P.ty?'I in L':'I into C'}],{x0:0,x1:ms(T),y0:vy[0],y1:vy[1],xl:'t (ms)',yl:'V (volts), I (scaled)'});
+const uE=P.ty?1:1e3,ey=span([0,...H.map(q=>q[4]*uE),1e-6]);plot(n,[{p:H.map(q=>[ms(q[0]),q[4]*uE]),c:C.white,n:'battery'},{p:H.map(q=>[ms(q[0]),q[5]*uE]),c:C.sky,w:3,n:P.ty?'in L':'in C'},{p:H.map(q=>[ms(q[0]),q[6]*uE]),c:C.gold,n:'R₁'},{p:H.map(q=>[ms(q[0]),q[7]*uE]),c:C.red,n:'R₂'}],{x0:0,x1:ms(T),y0:0,y1:ey[1],xl:'t (ms)',yl:P.ty?'E (J)':'E (mJ)'});
+readout({'Time':ms(t).toFixed(1)+' ms','Time constant now':sig(ms(s.tau))+' ms',[P.ty?'Voltage across L':'Voltage across C']:sig(Math.abs(s.V)<1e-9?0:s.V)+' V','Current in R₁':sig(s.I1*Ik)+' '+iu,'Current in R₂':sig(Math.abs(s.I2)<1e-12?0:s.I2*Ik)+' '+iu,[P.ty?'Current in L':'Current into C']:sig(Math.abs(s.I3)<1e-12?0:s.I3*Ik)+' '+iu})}
+
+
+let last=0;const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused&&window.frame)frame(dt);requestAnimationFrame(loop)};
+let tid;const re=()=>{Object.values(cv).forEach(g=>g.fit());changed('resize');clearTimeout(tid);tid=setTimeout(()=>parent!==window&&parent.postMessage(JSON.stringify({subject:'lti.frameResize',height:Math.ceil(document.body.scrollHeight)+20}),'*'),120)};
+new ResizeObserver(re).observe($('.stage'));$('details').addEventListener('toggle',re);changed('start');requestAnimationFrame(loop);
+</script></body></html>

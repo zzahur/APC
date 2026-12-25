@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Magnetic Bottle Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap"><style>*{box-sizing:border-box;margin:0}:root{--navy:#071338;--deep:#0d1f55;--gold:#f0b429;--sky:#8fd0f7;--mute:#b9c6e6;--line:rgba(255,255,255,.16)}
+body{font:400 16px/1.45 "Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;background:var(--navy);color:#fff;-webkit-font-smoothing:antialiased}
+header{padding:16px clamp(14px,2.4vw,24px) 10px}h1{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em}header p{color:var(--mute);max-width:70ch;margin-top:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;padding:0 clamp(14px,2.4vw,24px) 14px}
+.stage{min-width:0;display:grid;gap:10px;align-content:start}canvas{display:block;width:100%;background:#040b24;touch-action:none}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+aside{display:grid;gap:12px;align-content:start}.c label{display:flex;justify-content:space-between;gap:8px;font-size:15px}.c output{font-weight:700;color:var(--sky);white-space:nowrap}
+input[type=range]{width:100%;height:28px;accent-color:var(--gold);background:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px}button,select{font:700 15px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);min-height:44px;padding:8px 14px;cursor:pointer}button:hover{background:rgba(255,255,255,.24)}button.go{background:var(--gold);color:#0c1733;border-color:var(--gold)}button[aria-pressed=true]{background:#dce8f7;color:#0c1733}select{width:100%;background:#0d1f55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}.chk input{width:20px;height:20px;accent-color:var(--gold)}
+dl.read{display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:3px solid var(--gold);background:var(--deep);padding:11px 13px;font-size:15px}dt{color:var(--mute)}dd{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+details{margin:0 clamp(14px,2.4vw,24px) 18px;background:#fff;color:#0c1733}summary{padding:13px 18px;font-weight:700;cursor:pointer;font-size:17px;color:#102a6e}details>div{padding:0 18px 16px;max-width:76ch}details p{margin:8px 0}details ol{padding-left:22px}details li{margin:6px 0}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}</style></head><body>
+<header><h1>Magnetic Bottle Lab</h1><p>Two current loops, exact fields off the axis, and an electron. Build a perfectly uniform field, then turn it into a trap.</p></header>
+<main><div class="stage"><canvas id="main"></canvas><div class="two"><canvas id="axis"></canvas><canvas id="vel"></canvas></div></div><aside><div class="btns" id="btns"></div><div id="ctl" style="display:grid;gap:8px"></div><dl class="read" id="read" aria-live="off"></dl></aside></main>
+<details><summary>The physics, and what to investigate</summary><div><p>The coils have 130 turns and a radius of 15.0 cm. The field is exact everywhere, from the elliptic integrals that the Biot–Savart law gives for a circular loop. The particle is pushed with the Boris method, which changes its direction but never its speed.</p>
+<ol><li>Set the spacing equal to one radius. This is the Helmholtz pair from Unit 8, Problem Set I. Read the field at the center and compare it with your answer.</li><li>Move the coils apart until the field in the middle is weak. Launch an electron at 60° and watch it turn around. Its speed never changes. Where does its forward motion go?</li><li>Lower the angle until the electron escapes. Compare that angle with the one predicted from sin²α = B<sub>middle</sub>/B<sub>max</sub>.</li><li>Reverse one coil. What happens at the center?</li><li>Earth's field is a bottle too. Use what you saw to explain why auroras appear near the poles.</li></ol>
+</div></details>
+<script>
+const $=s=>document.querySelector(s),P={},cv={};let paused=false;
+const C={blue:'#6ea0ff',sky:'#8fd0f7',gold:'#f0b429',white:'#fff',mute:'#b9c6e6',line:'rgba(255,255,255,.18)',red:'#ff8f7a',green:'#7fe0b0'};
+const sig=(x,n=3)=>{if(!isFinite(x))return x>0?'∞':'-';if(x===0)return'0';const a=Math.abs(x);return a>=1e5||a<1e-3?x.toExponential(n-1).replace(/e([+-]\d+)/,(m,e)=>' × 10'+String(+e).replace(/[-\d]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻')):(+x.toPrecision(n)).toString()};
+/* a slider: id, name, min, max, step, start value, unit */
+function slider(id,name,min,max,step,val,unit,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}<output id="o_${id}"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">`;$('#ctl').append(d);const i=d.querySelector('input'),f=q=>{P[id]=+i.value;d.querySelector('output').textContent=(+(+i.value).toPrecision(4))+(unit?(/^[°%]/.test(unit)?'':' ')+unit:'');if(q)(on||changed)(id)};i.oninput=()=>f(1);f(0);return i}
+const setv=(id,v)=>{const i=$('#'+id);i.value=v;P[id]=+i.value;const o=$('#o_'+id);o.textContent=o.textContent.replace(/^[-\d.]+/,+(+i.value).toPrecision(4))};
+function check(id,name,val,on){const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox" id="${id}"${val?' checked':''}>${name}`;$('#ctl').append(l);P[id]=!!val;l.firstChild.onchange=e=>{P[id]=e.target.checked;(on||changed)(id)}}
+function choose(id,name,opts,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}</label><select id="${id}">${opts.map((o,i)=>`<option value="${i}">${o}</option>`)}</select>`;$('#ctl').append(d);P[id]=0;d.querySelector('select').onchange=e=>{P[id]=+e.target.value;(on||changed)(id)}}
+function button(t,f,go){let b=$('#btns');const e=document.createElement('button');e.textContent=t;if(go)e.className='go';e.onclick=()=>f(e);b.append(e);return e}
+function readout(o){$('#read').innerHTML=Object.entries(o).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+/* a canvas that stays sharp: g.w and g.h are in page pixels */
+function canvas(id,ratio,label){const c=$('#'+id);c.setAttribute('role','img');c.setAttribute('aria-label',label);const g=c.getContext('2d');cv[id]=g;g.fit=()=>{const w=c.clientWidth,h=Math.round(Math.max(150,w*ratio)),k=Math.min(2,devicePixelRatio||1);c.style.height=h+'px';if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}g.setTransform(k,0,0,k,0,0);g.w=w;g.h=h};g.fit();return g}
+const clear=g=>{g.clearRect(0,0,g.w,g.h);g.lineJoin='round';g.lineCap='round'};
+const line=(g,p,c,w=2,d)=>{g.beginPath();p.forEach((q,i)=>i&&q?g.lineTo(q[0],q[1]):q&&g.moveTo(q[0],q[1]));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.stroke();g.setLineDash([])};
+const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+const text=(g,t,x,y,c=C.white,a='left',s=14,b='')=>{g.font=`${b} ${s}px "Nunito Sans","Avenir Next",sans-serif`;g.textAlign=a;g.fillStyle=c;g.fillText(t,x,y)};
+function arrow(g,x,y,dx,dy,c,w=2.5){const L=Math.hypot(dx,dy);if(L<3)return;const a=Math.atan2(dy,dx),h=Math.min(11,L*.5);line(g,[[x,y],[x+dx*(1-h/L*.7),y+dy*(1-h/L*.7)]],c,w);g.beginPath();g.moveTo(x+dx,y+dy);for(const s of[-.42,.42])g.lineTo(x+dx-h*Math.cos(a+s),y+dy-h*Math.sin(a+s));g.closePath();g.fillStyle=c;g.fill()}
+const nice=r=>{const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+/* a graph. s = [{p:[[x,y]..],c,w,d,n}], o = {x0,x1,y0,y1,xl,yl} */
+function plot(g,s,o){clear(g);const L=50,B=34,T=26,R=12,W=g.w-L-R,H=g.h-T-B,X=x=>L+(x-o.x0)/(o.x1-o.x0)*W,Y=y=>T+H-(y-o.y0)/(o.y1-o.y0)*H;
+const tk=(a,b,n)=>{const q=nice((b-a)/n),r=[];for(let v=Math.ceil(a/q-1e-9)*q;v<=b+q*1e-6;v+=q)r.push(Math.abs(v)<q*1e-6?0:v);return r};
+for(const v of tk(o.x0,o.x1,Math.max(3,W/80))){line(g,[[X(v),T],[X(v),T+H]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),X(v),T+H+16,C.mute,'center',13)}
+for(const v of tk(o.y0,o.y1,4)){line(g,[[L,Y(v)],[L+W,Y(v)]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),L-6,Y(v)+4,C.mute,'right',13)}
+text(g,o.xl,L+W,g.h-3,C.white,'right',14);text(g,o.yl,8,16,C.white,'left',14);
+g.save();g.beginPath();g.rect(L,T-2,W+2,H+4);g.clip();for(const q of s)if(q.p.length)line(g,q.p.map(p=>p&&[X(p[0]),Y(p[1])]),q.c,q.w||2.2,q.d);g.restore();
+let x=g.w-R;for(const q of s.slice().reverse())if(q.n){text(g,q.n,x,16,q.c,'right',14,'700');x-=g.measureText(q.n).width+14}return{X,Y}}
+/* RK4 for y' = f(t, y) with y an array */
+const rk4=(f,t,y,h)=>{const a=f(t,y),b=f(t+h/2,y.map((v,i)=>v+h/2*a[i])),c=f(t+h/2,y.map((v,i)=>v+h/2*b[i])),d=f(t+h,y.map((v,i)=>v+h*c[i]));return y.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
+const span=(a,p=.08)=>{let l=Infinity,h=-Infinity;for(const v of a)if(isFinite(v)){if(v<l)l=v;if(v>h)h=v}if(!isFinite(l)||l===h){l=(isFinite(l)?l:0)-1;h=l+2}const d=(h-l)*p;return[l-d,h+d]};
+
+const R=.15,Nt=130,M0=4e-7*Math.PI,qm=-1.76e11;
+slider('s','Coil spacing',.5,4,.05,3,'× radius');slider('I','Current',.2,3,.05,1.5,'A');check('rev','Reverse the right coil',0);slider('v','Electron speed',.5,8,.1,2,'× 10⁶ m/s');slider('al','Launch angle from the axis',5,90,1,60,'°');slider('off','Start above the axis',0,6,.5,2,'cm');
+button('Launch',()=>{launch();paused=false},1);button('Pause',e=>{paused=!paused;e.textContent=paused?'Resume':'Pause'});button('Helmholtz pair',()=>{setv('s',1);changed()});button('Bottle',()=>{setv('s',3);changed()});
+const g=canvas('main',.56,'Two coils with field lines and an electron'),a=canvas('axis',.6,'Field on the axis'),w=canvas('vel',.6,'Parts of the velocity against time');
+const KE=m=>{let x=1,y=Math.sqrt(1-m),c=Math.sqrt(m),s=c*c/2,p=.5;for(let i=0;i<9;i++){const X=(x+y)/2;c=(x-y)/2;y=Math.sqrt(x*y);x=X;p*=2;s+=p*c*c;if(c<1e-12)break}const K=Math.PI/2/x;return[K,K*(1-s)]};
+const loop1=(r,z,I)=>{const k=M0*Nt*I/2/Math.PI,q=(R+r)**2+z*z,d=(R-r)**2+z*z+1e-9,[K,E]=KE(Math.min(1-1e-12,4*R*r/q)),s=Math.sqrt(q);return[r<1e-6?0:k*z/(r*s)*(-K+(R*R+r*r+z*z)/d*E),k/s*(K+(R*R-r*r-z*z)/d*E)]};
+const B=(r,z)=>{const h=P.s*R/2,u=loop1(r,z+h,P.I),v=loop1(r,z-h,P.rev?-P.I:P.I);return[u[0]+v[0],u[1]+v[1]]};
+let p,u,t,H,tr,L=[],gone,turns;
+function launch(){const y=P.off/100,al=P.al*Math.PI/180,V=P.v*1e6;p=[0,y,0];u=[V*Math.cos(al),0,V*Math.sin(al)];t=0;H=[];tr=[];gone=false;turns=0}
+function lines(){L=[];const zm=P.s*R/2+.24;for(const y of[.01,.03,.05,.07,.09,.11,.13])for(const d of[1,-1])for(const z0 of P.rev?[-P.s*R/2,P.s*R/2]:[0]){let r=y,z=z0;const q=[[z,r]];for(let i=0;i<700;i++){const f=(r,z)=>{const b=B(Math.abs(r),z),n=Math.hypot(...b)||1;return[b[0]/n,b[1]/n]},h=.003*d,k=f(r,z),m=f(r+h/2*k[0],z+h/2*k[1]);r+=h*m[0];z+=h*m[1];if(Math.abs(z)>zm+.1||r>.34||r<0)break;q.push([z,r]);if(i>20&&Math.hypot(z-z0,r-y)<.003)break}L.push(q)}}
+function changed(k){lines();if(k!=='resize'&&k!=='x')launch();draw()}
+const f3=q=>{const r=Math.hypot(q[1],q[2]),b=B(r,q[0]);return r<1e-9?[b[1],0,0]:[b[1],b[0]*q[1]/r,b[0]*q[2]/r]},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+window.frame=dt=>{if(gone)return;const n=24,h=dt*2.4e-7/P.v/n;for(let i=0;i<n;i++){const b=f3(p),m=Math.hypot(...b),k=Math.tan(qm*m*h/2)/(m||1),T=b.map(x=>x*k),s=2/(1+T.reduce((q,x)=>q+x*x,0)),c=cr(u,T),v1=u.map((x,j)=>x+c[j]),c2=cr(v1,T.map(x=>x*s)),o=u[0];u=u.map((x,j)=>x+c2[j]);p=p.map((x,j)=>x+u[j]*h);t+=h;if(i%4===0)tr.push([...p]);if(Math.abs(p[0])>P.s*R/2+.2||Math.hypot(p[1],p[2])>.3){gone=true;break}}
+const b=f3(p),m=Math.hypot(...b)||1,vp=u.reduce((q,x,j)=>q+x*b[j],0)/m,V=Math.hypot(...u);const l=H.at(-1);if(l&&l[1]*vp<0)turns++;H.push([t*1e9,vp/1e6,Math.sqrt(Math.max(0,V*V-vp*vp))/1e6]);if(H.length>1500)H.shift();if(tr.length>7000)tr.splice(0,400);draw()};
+function draw(){if(!p)return;clear(g);const zm=Math.max(.34,P.s*R/2+.16),S=Math.min(g.w/2/zm,g.h/2/.215),cx=g.w/2,cy=g.h/2,X=z=>cx+z*S,Y=r=>cy-r*S;
+for(const q of L)for(const e of[1,-1])line(g,q.map(v=>[X(v[0]),Y(e*v[1])]),'rgba(110,160,255,.5)',1.4);line(g,[[0,cy],[g.w,cy]],C.line,1,[4,6]);
+const cut=(q)=>[X(q[0]),Y(q[1]*.98+q[2]*.18)];const h=P.s*R/2;const ring=(z,back,c)=>{g.beginPath();g.ellipse(X(z),cy,R*S*.18,R*S,0,back?Math.PI/2:-Math.PI/2,back?Math.PI*1.5:Math.PI/2);g.strokeStyle=c;g.lineWidth=7;g.stroke()};ring(-h,1,'#8a5a1c');ring(h,1,P.rev?'#7a3b30':'#8a5a1c');
+line(g,tr.map(cut),'rgba(143,224,255,.85)',1.5);const e=cut(p);if(!gone)dot(g,e[0],e[1],7,C.white);ring(-h,0,C.gold);ring(h,0,P.rev?C.red:C.gold);if(gone)text(g,'The electron escaped.',cx,24,C.red,'center',17,'700');
+const z=[...Array(241)].map((_,i)=>-zm+i/240*2*zm),b=z.map(q=>[q*100,B(0,q)[1]*1e3]),y=span([0,...b.map(q=>q[1])]),q=plot(a,[{p:b,c:C.gold,w:3}],{x0:-zm*100,x1:zm*100,y0:y[0],y1:y[1],xl:'z (cm)',yl:'B on the axis (mT)'});dot(a,q.X(p[0]*100),q.Y(B(0,p[0])[1]*1e3),6,C.white);
+const T1=H.length?H.at(-1)[0]:1,T0=H.length?H[0][0]:0,V=P.v*1.1;plot(w,[{p:H.map(q=>[q[0],q[1]]),c:C.sky,n:'along B'},{p:H.map(q=>[q[0],q[2]]),c:C.red,n:'around B'}],{x0:T0,x1:Math.max(T1,T0+200),y0:-V,y1:V,xl:'t (ns)',yl:'v (10⁶ m/s)'});
+const Bm=Math.max(...b.map(q=>Math.abs(q[1]))),B0=Math.abs(B(0,0)[1]*1e3);readout({'B at the center':sig(B0<1e-9?0:B0)+' mT','Largest B on the axis':sig(Bm)+' mT','Escape angle, predicted':P.rev||B0>=Bm*.9999?'no bottle':(Math.asin(Math.sqrt(B0/Bm))*180/Math.PI).toFixed(1)+'°','Speed':(Math.hypot(...u)/1e6).toFixed(4)+' × 10⁶ m/s','Time':(t*1e9).toFixed(0)+' ns','Bounces':turns})}
+
+
+let last=0;const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused&&window.frame)frame(dt);requestAnimationFrame(loop)};
+let tid;const re=()=>{Object.values(cv).forEach(g=>g.fit());changed('resize');clearTimeout(tid);tid=setTimeout(()=>parent!==window&&parent.postMessage(JSON.stringify({subject:'lti.frameResize',height:Math.ceil(document.body.scrollHeight)+20}),'*'),120)};
+new ResizeObserver(re).observe($('.stage'));$('details').addEventListener('toggle',re);changed('start');requestAnimationFrame(loop);
+</script></body></html>

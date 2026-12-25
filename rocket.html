@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rocket Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap"><style>*{box-sizing:border-box;margin:0}:root{--navy:#071338;--deep:#0d1f55;--gold:#f0b429;--sky:#8fd0f7;--mute:#b9c6e6;--line:rgba(255,255,255,.16)}
+body{font:400 16px/1.45 "Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;background:var(--navy);color:#fff;-webkit-font-smoothing:antialiased}
+header{padding:16px clamp(14px,2.4vw,24px) 10px}h1{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em}header p{color:var(--mute);max-width:70ch;margin-top:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;padding:0 clamp(14px,2.4vw,24px) 14px}
+.stage{min-width:0;display:grid;gap:10px;align-content:start}canvas{display:block;width:100%;background:#040b24;touch-action:none}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+aside{display:grid;gap:12px;align-content:start}.c label{display:flex;justify-content:space-between;gap:8px;font-size:15px}.c output{font-weight:700;color:var(--sky);white-space:nowrap}
+input[type=range]{width:100%;height:28px;accent-color:var(--gold);background:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px}button,select{font:700 15px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);min-height:44px;padding:8px 14px;cursor:pointer}button:hover{background:rgba(255,255,255,.24)}button.go{background:var(--gold);color:#0c1733;border-color:var(--gold)}button[aria-pressed=true]{background:#dce8f7;color:#0c1733}select{width:100%;background:#0d1f55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}.chk input{width:20px;height:20px;accent-color:var(--gold)}
+dl.read{display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:3px solid var(--gold);background:var(--deep);padding:11px 13px;font-size:15px}dt{color:var(--mute)}dd{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+details{margin:0 clamp(14px,2.4vw,24px) 18px;background:#fff;color:#0c1733}summary{padding:13px 18px;font-weight:700;cursor:pointer;font-size:17px;color:#102a6e}details>div{padding:0 18px 16px;max-width:76ch}details p{margin:8px 0}details ol{padding-left:22px}details li{margin:6px 0}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}</style></head><body>
+<header><h1>Rocket Lab</h1><p>The rocket equation with gravity and staging. The launch vehicle's dry mass is dead weight, so try dropping some of it on the way up.</p></header>
+<main><div class="stage"><canvas id="main"></canvas><div class="two"><canvas id="vel"></canvas><canvas id="alt"></canvas></div></div><aside><div class="btns" id="btns"></div><div id="ctl" style="display:grid;gap:8px"></div><dl class="read" id="read" aria-live="off"></dl></aside></main>
+<details><summary>The physics, and what to investigate</summary><div><p>Thrust = v<sub>e</sub>β. In deep space Δv = v<sub>e</sub> ln(m₀/m<sub>f</sub>). Near a planet, gravity takes away g t while the engine burns. The two-stage rocket has the same total fuel and the same dry mass. Each stage holds half, and the empty first stage falls away. The launch is straight up in a uniform field with no air.</p>
+<ol><li>Keep the starting values and one stage. Check the burnout speed and height you derived in Unit 3, Problem Set III.</li><li>Change the burn rate β with gravity on, then with gravity off. Which results change?</li><li>Switch to two stages. How much more Δv does the payload get for the same fuel? Derive it.</li><li>Lower β until the rocket sits on the pad. What must be true for liftoff? Why does it lift off later if you wait?</li></ol>
+</div></details>
+<script>
+const $=s=>document.querySelector(s),P={},cv={};let paused=false;
+const C={blue:'#6ea0ff',sky:'#8fd0f7',gold:'#f0b429',white:'#fff',mute:'#b9c6e6',line:'rgba(255,255,255,.18)',red:'#ff8f7a',green:'#7fe0b0'};
+const sig=(x,n=3)=>{if(!isFinite(x))return x>0?'∞':'-';if(x===0)return'0';const a=Math.abs(x);return a>=1e5||a<1e-3?x.toExponential(n-1).replace(/e([+-]\d+)/,(m,e)=>' × 10'+String(+e).replace(/[-\d]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻')):(+x.toPrecision(n)).toString()};
+/* a slider: id, name, min, max, step, start value, unit */
+function slider(id,name,min,max,step,val,unit,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}<output id="o_${id}"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">`;$('#ctl').append(d);const i=d.querySelector('input'),f=q=>{P[id]=+i.value;d.querySelector('output').textContent=(+(+i.value).toPrecision(4))+(unit?(/^[°%]/.test(unit)?'':' ')+unit:'');if(q)(on||changed)(id)};i.oninput=()=>f(1);f(0);return i}
+const setv=(id,v)=>{const i=$('#'+id);i.value=v;P[id]=+i.value;const o=$('#o_'+id);o.textContent=o.textContent.replace(/^[-\d.]+/,+(+i.value).toPrecision(4))};
+function check(id,name,val,on){const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox" id="${id}"${val?' checked':''}>${name}`;$('#ctl').append(l);P[id]=!!val;l.firstChild.onchange=e=>{P[id]=e.target.checked;(on||changed)(id)}}
+function choose(id,name,opts,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}</label><select id="${id}">${opts.map((o,i)=>`<option value="${i}">${o}</option>`)}</select>`;$('#ctl').append(d);P[id]=0;d.querySelector('select').onchange=e=>{P[id]=+e.target.value;(on||changed)(id)}}
+function button(t,f,go){let b=$('#btns');const e=document.createElement('button');e.textContent=t;if(go)e.className='go';e.onclick=()=>f(e);b.append(e);return e}
+function readout(o){$('#read').innerHTML=Object.entries(o).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+/* a canvas that stays sharp: g.w and g.h are in page pixels */
+function canvas(id,ratio,label){const c=$('#'+id);c.setAttribute('role','img');c.setAttribute('aria-label',label);const g=c.getContext('2d');cv[id]=g;g.fit=()=>{const w=c.clientWidth,h=Math.round(Math.max(150,w*ratio)),k=Math.min(2,devicePixelRatio||1);c.style.height=h+'px';if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}g.setTransform(k,0,0,k,0,0);g.w=w;g.h=h};g.fit();return g}
+const clear=g=>{g.clearRect(0,0,g.w,g.h);g.lineJoin='round';g.lineCap='round'};
+const line=(g,p,c,w=2,d)=>{g.beginPath();p.forEach((q,i)=>i&&q?g.lineTo(q[0],q[1]):q&&g.moveTo(q[0],q[1]));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.stroke();g.setLineDash([])};
+const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+const text=(g,t,x,y,c=C.white,a='left',s=14,b='')=>{g.font=`${b} ${s}px "Nunito Sans","Avenir Next",sans-serif`;g.textAlign=a;g.fillStyle=c;g.fillText(t,x,y)};
+function arrow(g,x,y,dx,dy,c,w=2.5){const L=Math.hypot(dx,dy);if(L<3)return;const a=Math.atan2(dy,dx),h=Math.min(11,L*.5);line(g,[[x,y],[x+dx*(1-h/L*.7),y+dy*(1-h/L*.7)]],c,w);g.beginPath();g.moveTo(x+dx,y+dy);for(const s of[-.42,.42])g.lineTo(x+dx-h*Math.cos(a+s),y+dy-h*Math.sin(a+s));g.closePath();g.fillStyle=c;g.fill()}
+const nice=r=>{const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+/* a graph. s = [{p:[[x,y]..],c,w,d,n}], o = {x0,x1,y0,y1,xl,yl} */
+function plot(g,s,o){clear(g);const L=50,B=34,T=26,R=12,W=g.w-L-R,H=g.h-T-B,X=x=>L+(x-o.x0)/(o.x1-o.x0)*W,Y=y=>T+H-(y-o.y0)/(o.y1-o.y0)*H;
+const tk=(a,b,n)=>{const q=nice((b-a)/n),r=[];for(let v=Math.ceil(a/q-1e-9)*q;v<=b+q*1e-6;v+=q)r.push(Math.abs(v)<q*1e-6?0:v);return r};
+for(const v of tk(o.x0,o.x1,Math.max(3,W/80))){line(g,[[X(v),T],[X(v),T+H]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),X(v),T+H+16,C.mute,'center',13)}
+for(const v of tk(o.y0,o.y1,4)){line(g,[[L,Y(v)],[L+W,Y(v)]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),L-6,Y(v)+4,C.mute,'right',13)}
+text(g,o.xl,L+W,g.h-3,C.white,'right',14);text(g,o.yl,8,16,C.white,'left',14);
+g.save();g.beginPath();g.rect(L,T-2,W+2,H+4);g.clip();for(const q of s)if(q.p.length)line(g,q.p.map(p=>p&&[X(p[0]),Y(p[1])]),q.c,q.w||2.2,q.d);g.restore();
+let x=g.w-R;for(const q of s.slice().reverse())if(q.n){text(g,q.n,x,16,q.c,'right',14,'700');x-=g.measureText(q.n).width+14}return{X,Y}}
+/* RK4 for y' = f(t, y) with y an array */
+const rk4=(f,t,y,h)=>{const a=f(t,y),b=f(t+h/2,y.map((v,i)=>v+h/2*a[i])),c=f(t+h/2,y.map((v,i)=>v+h/2*b[i])),d=f(t+h,y.map((v,i)=>v+h*c[i]));return y.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
+const span=(a,p=.08)=>{let l=Infinity,h=-Infinity;for(const v of a)if(isFinite(v)){if(v<l)l=v;if(v>h)h=v}if(!isFinite(l)||l===h){l=(isFinite(l)?l:0)-1;h=l+2}const d=(h-l)*p;return[l-d,h+d]};
+
+slider('m0','Launch mass',500,2000,10,1000,'kg');slider('fr','Fuel fraction',10,92,1,50,'%');slider('pl','Payload',5,200,5,60,'kg');slider('ve','Exhaust speed',1000,4600,50,3000,'m/s');slider('be','Burn rate β',1,40,.5,5,'kg/s');choose('gr','Gravity',['Earth, 9.80 m/s²','Moon, 1.62 m/s²','Deep space, 0']);choose('st','Rocket',['One stage','Two stages']);
+let D,O,t=0,play=false,sp=1;const b=button('Launch',e=>{if(t>=D.T)t=0;play=!play;e.textContent=play?'Pause':'Launch'},1);button('Reset',()=>{t=0;play=false;b.textContent='Launch';draw()});
+const g=canvas('main',.42,'Rocket in flight'),v=canvas('vel',.62,'Speed against time'),a=canvas('alt',.62,'Height against time');
+function sim(two){const g0=[9.8,1.62,0][P.gr],F=P.m0*P.fr/100,dry=P.m0-F,pay=Math.min(P.pl,dry),str=dry-pay;let m=P.m0,V=0,h=0,f=F,tt=0,drop=!two,o=[],sep=null,tb=F/P.be;const T=tb*1.35,dt=T/3000;for(let i=0;i<=3000;i++){if(i%6===0)o.push([tt,V,h,m]);const on=f>1e-9;if(!drop&&f<=F/2){drop=true;sep=tt;m-=str/2}const d=on?Math.min(P.be*dt,f):0,ac=()=>{let q=on?P.ve*P.be/m-g0:-g0;return h<=0&&V<=0&&q<0?0:q},a1=ac();m-=d;f-=d;const a2=ac(),u=V+(a1+a2)/2*dt;h=Math.max(0,h+(V+u)/2*dt);V=h<=0&&u<0?0:u;tt+=dt;if(f<=1e-9&&!o.b){o.b=[tt,V,h];}}o.T=T;o.sep=sep;o.tb=tb;o.str=str;return o}
+function changed(w){if(w!=='resize')t=0;D=sim(P.st);O=sim(!P.st);draw()}
+const parts=[];
+function draw(){const i=Math.min(D.length-1,Math.floor(t/D.T*(D.length-1))),q=D[i],on=t<D.tb&&t>0;clear(g);
+const H=q[2],fade=Math.min(1,H/80000);const gr=g.createLinearGradient(0,0,0,g.h),mx=(a,b)=>Math.round(a+(b-a)*fade);gr.addColorStop(0,`rgb(${mx(20,3)},${mx(60,6)},${mx(140,24)})`);gr.addColorStop(1,`rgb(${mx(110,8)},${mx(170,16)},${mx(225,50)})`);g.fillStyle=P.gr===0?gr:'#040b24';g.fillRect(0,0,g.w,g.h);
+for(let k=0;k<70;k++){const x=(k*97.3)%g.w,y=((k*53.7+H*.004*(1+k%3))%g.h);g.globalAlpha=P.gr===0?fade:1;dot(g,x,y,k%5?1:1.8,C.white)}g.globalAlpha=1;
+const ps=H/1000,pix=g.h/6,cy=g.h*.56,rul=nice(Math.max(1,H/1000)/3||1);
+const Yg=cy+46+H/20;if(P.gr<2&&Yg<g.h+20){g.fillStyle=P.gr?'#8a8f9c':'#2d6b4a';g.fillRect(0,Yg,g.w,g.h)}
+const x=g.w/2,sepd=P.st&&D.sep!==null&&t>D.sep;if(on){for(let k=0;k<16;k++){const L=20+60*Math.random(),r=3+7*Math.random();g.globalAlpha=.5*Math.random()+.2;dot(g,x+(Math.random()-.5)*(8+L*.25),cy+(sepd?14:44)+L*.8,r*(1-L/110),Math.random()<.5?C.gold:C.red)}g.globalAlpha=1}
+if(sepd){const f=t-D.sep,k=Math.min(1,f/(D.T*.12));if(k<1){g.save();g.translate(x-40*k,cy+30+160*k*k);g.rotate(k*2);g.fillStyle='#9fb0cf';g.fillRect(-11,-14,22,28);g.restore()}}
+g.fillStyle='#e9eefb';g.fillRect(x-11,cy-20,22,34);if(!sepd){g.fillStyle=P.st?'#9fb0cf':'#e9eefb';g.fillRect(x-11,cy+14,22,30);g.fillStyle=C.blue;g.beginPath();g.moveTo(x-11,cy+24);g.lineTo(x-22,cy+46);g.lineTo(x-11,cy+44);g.moveTo(x+11,cy+24);g.lineTo(x+22,cy+46);g.lineTo(x+11,cy+44);g.fill()}g.fillStyle=C.gold;g.beginPath();g.moveTo(x-11,cy-20);g.quadraticCurveTo(x-6,cy-42,x,cy-50);g.quadraticCurveTo(x+6,cy-42,x+11,cy-20);g.fill();
+const F=P.ve*P.be,W=q[3]*[9.8,1.62,0][P.gr],k=70/Math.max(F,W,1);if(on)arrow(g,x+60,cy,0,-F*k,C.gold,4),text(g,'thrust',x+70,cy-F*k/2,C.gold);if(W)arrow(g,x-60,cy,0,W*k,C.red,4),text(g,'weight',x-70,cy+W*k/2,C.red,'right');
+text(g,'t = '+t.toFixed(1)+' s',14,24,C.white,'left',18,'700');text(g,'height '+(H/1000).toFixed(1)+' km',14,46,C.white,'left',15);text(g,'speed '+q[1].toFixed(0)+' m/s',14,66,C.white,'left',15);
+const one=P.st?'two stages':'one stage',two=P.st?'one stage':'two stages',y=span([...D,...O].map(p=>p[1])),z=span([...D,...O].map(p=>p[2]/1000)),T=Math.max(D.T,O.T);
+let c=plot(v,[{p:O.map(p=>[p[0],p[1]]),c:C.mute,d:[5,6],w:1.6,n:two},{p:D.map(p=>[p[0],p[1]]),c:C.sky,w:3,n:one}],{x0:0,x1:T,y0:y[0],y1:y[1],xl:'t (s)',yl:'v (m/s)'});dot(v,c.X(q[0]),c.Y(q[1]),6,C.white);
+c=plot(a,[{p:O.map(p=>[p[0],p[2]/1000]),c:C.mute,d:[5,6],w:1.6},{p:D.map(p=>[p[0],p[2]/1000]),c:C.gold,w:3}],{x0:0,x1:T,y0:z[0],y1:z[1],xl:'t (s)',yl:'height (km)'});dot(a,c.X(q[0]),c.Y(q[2]/1000),6,C.white);
+const Fu=P.m0*P.fr/100,e=D.b||D.at(-1),ide=P.st?P.ve*(Math.log(P.m0/(P.m0-Fu/2))+Math.log((P.m0-Fu/2-D.str/2)/(P.m0-Fu-D.str/2))):P.ve*Math.log(P.m0/(P.m0-Fu));
+readout({'Thrust ÷ weight at launch':P.gr===2?'∞':(F/(P.m0*[9.8,1.62][P.gr])).toFixed(2),'Burn time':D.tb.toFixed(1)+' s','Δv in deep space':ide.toFixed(0)+' m/s','Speed at burnout':e[1].toFixed(0)+' m/s','Height at burnout':(e[2]/1000).toFixed(1)+' km','Mass now':q[3].toFixed(0)+' kg'})}
+window.frame=dt=>{if(!play)return;t=Math.min(D.T,t+dt*D.T/14);if(t>=D.T){play=false;b.textContent='Launch again'}draw()};
+
+
+let last=0;const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused&&window.frame)frame(dt);requestAnimationFrame(loop)};
+let tid;const re=()=>{Object.values(cv).forEach(g=>g.fit());changed('resize');clearTimeout(tid);tid=setTimeout(()=>parent!==window&&parent.postMessage(JSON.stringify({subject:'lti.frameResize',height:Math.ceil(document.body.scrollHeight)+20}),'*'),120)};
+new ResizeObserver(re).observe($('.stage'));$('details').addEventListener('toggle',re);changed('start');requestAnimationFrame(loop);
+</script></body></html>

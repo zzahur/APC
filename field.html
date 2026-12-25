@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Field Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap"><style>*{box-sizing:border-box;margin:0}:root{--navy:#071338;--deep:#0d1f55;--gold:#f0b429;--sky:#8fd0f7;--mute:#b9c6e6;--line:rgba(255,255,255,.16)}
+body{font:400 16px/1.45 "Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;background:var(--navy);color:#fff;-webkit-font-smoothing:antialiased}
+header{padding:16px clamp(14px,2.4vw,24px) 10px}h1{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em}header p{color:var(--mute);max-width:70ch;margin-top:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;padding:0 clamp(14px,2.4vw,24px) 14px}
+.stage{min-width:0;display:grid;gap:10px;align-content:start}canvas{display:block;width:100%;background:#040b24;touch-action:none}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+aside{display:grid;gap:12px;align-content:start}.c label{display:flex;justify-content:space-between;gap:8px;font-size:15px}.c output{font-weight:700;color:var(--sky);white-space:nowrap}
+input[type=range]{width:100%;height:28px;accent-color:var(--gold);background:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px}button,select{font:700 15px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);min-height:44px;padding:8px 14px;cursor:pointer}button:hover{background:rgba(255,255,255,.24)}button.go{background:var(--gold);color:#0c1733;border-color:var(--gold)}button[aria-pressed=true]{background:#dce8f7;color:#0c1733}select{width:100%;background:#0d1f55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}.chk input{width:20px;height:20px;accent-color:var(--gold)}
+dl.read{display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:3px solid var(--gold);background:var(--deep);padding:11px 13px;font-size:15px}dt{color:var(--mute)}dd{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+details{margin:0 clamp(14px,2.4vw,24px) 18px;background:#fff;color:#0c1733}summary{padding:13px 18px;font-weight:700;cursor:pointer;font-size:17px;color:#102a6e}details>div{padding:0 18px 16px;max-width:76ch}details p{margin:8px 0}details ol{padding-left:22px}details li{margin:6px 0}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}</style></head><body>
+<header><h1>Field Lab</h1><p>Drag charges, read the field and potential anywhere, and test Gauss's law with a sphere that adds up its own flux.</p></header>
+<main><div class="stage"><canvas id="main"></canvas><div class="two"><canvas id="cut"></canvas><canvas id="flux"></canvas></div></div><aside><div class="btns" id="btns"></div><div id="ctl" style="display:grid;gap:8px"></div><dl class="read" id="read" aria-live="off"></dl></aside></main>
+<details><summary>The physics, and what to investigate</summary><div><p>The field is <strong>E</strong> = −∇V. It points down the steepest slope of V and crosses every equipotential at a right angle. The Gaussian surface is a real sphere in three dimensions, seen in cross section. The page splits it into 7,200 patches and adds up <strong>E</strong> · d<strong>A</strong>.</p>
+<ol><li>Drag the sphere so that it holds one charge, then drag the charge around inside it. What happens to the flux? What happens to the field on the surface?</li><li>Put the sphere next to a charge but not around it. The field on its surface is not zero. Why is the flux zero?</li><li>Load the quadrupole. Find the point where <strong>E</strong> = 0 and look at V nearby. Is it a hill, a valley or a saddle? Use the Laplacian to explain why it can never be a hill or a valley.</li><li>Load the plates. Where is the field nearly uniform? Read V along the cut to check.</li></ol>
+</div></details>
+<script>
+const $=s=>document.querySelector(s),P={},cv={};let paused=false;
+const C={blue:'#6ea0ff',sky:'#8fd0f7',gold:'#f0b429',white:'#fff',mute:'#b9c6e6',line:'rgba(255,255,255,.18)',red:'#ff8f7a',green:'#7fe0b0'};
+const sig=(x,n=3)=>{if(!isFinite(x))return x>0?'∞':'-';if(x===0)return'0';const a=Math.abs(x);return a>=1e5||a<1e-3?x.toExponential(n-1).replace(/e([+-]\d+)/,(m,e)=>' × 10'+String(+e).replace(/[-\d]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻')):(+x.toPrecision(n)).toString()};
+/* a slider: id, name, min, max, step, start value, unit */
+function slider(id,name,min,max,step,val,unit,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}<output id="o_${id}"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">`;$('#ctl').append(d);const i=d.querySelector('input'),f=q=>{P[id]=+i.value;d.querySelector('output').textContent=(+(+i.value).toPrecision(4))+(unit?(/^[°%]/.test(unit)?'':' ')+unit:'');if(q)(on||changed)(id)};i.oninput=()=>f(1);f(0);return i}
+const setv=(id,v)=>{const i=$('#'+id);i.value=v;P[id]=+i.value;const o=$('#o_'+id);o.textContent=o.textContent.replace(/^[-\d.]+/,+(+i.value).toPrecision(4))};
+function check(id,name,val,on){const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox" id="${id}"${val?' checked':''}>${name}`;$('#ctl').append(l);P[id]=!!val;l.firstChild.onchange=e=>{P[id]=e.target.checked;(on||changed)(id)}}
+function choose(id,name,opts,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}</label><select id="${id}">${opts.map((o,i)=>`<option value="${i}">${o}</option>`)}</select>`;$('#ctl').append(d);P[id]=0;d.querySelector('select').onchange=e=>{P[id]=+e.target.value;(on||changed)(id)}}
+function button(t,f,go){let b=$('#btns');const e=document.createElement('button');e.textContent=t;if(go)e.className='go';e.onclick=()=>f(e);b.append(e);return e}
+function readout(o){$('#read').innerHTML=Object.entries(o).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+/* a canvas that stays sharp: g.w and g.h are in page pixels */
+function canvas(id,ratio,label){const c=$('#'+id);c.setAttribute('role','img');c.setAttribute('aria-label',label);const g=c.getContext('2d');cv[id]=g;g.fit=()=>{const w=c.clientWidth,h=Math.round(Math.max(150,w*ratio)),k=Math.min(2,devicePixelRatio||1);c.style.height=h+'px';if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}g.setTransform(k,0,0,k,0,0);g.w=w;g.h=h};g.fit();return g}
+const clear=g=>{g.clearRect(0,0,g.w,g.h);g.lineJoin='round';g.lineCap='round'};
+const line=(g,p,c,w=2,d)=>{g.beginPath();p.forEach((q,i)=>i&&q?g.lineTo(q[0],q[1]):q&&g.moveTo(q[0],q[1]));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.stroke();g.setLineDash([])};
+const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+const text=(g,t,x,y,c=C.white,a='left',s=14,b='')=>{g.font=`${b} ${s}px "Nunito Sans","Avenir Next",sans-serif`;g.textAlign=a;g.fillStyle=c;g.fillText(t,x,y)};
+function arrow(g,x,y,dx,dy,c,w=2.5){const L=Math.hypot(dx,dy);if(L<3)return;const a=Math.atan2(dy,dx),h=Math.min(11,L*.5);line(g,[[x,y],[x+dx*(1-h/L*.7),y+dy*(1-h/L*.7)]],c,w);g.beginPath();g.moveTo(x+dx,y+dy);for(const s of[-.42,.42])g.lineTo(x+dx-h*Math.cos(a+s),y+dy-h*Math.sin(a+s));g.closePath();g.fillStyle=c;g.fill()}
+const nice=r=>{const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+/* a graph. s = [{p:[[x,y]..],c,w,d,n}], o = {x0,x1,y0,y1,xl,yl} */
+function plot(g,s,o){clear(g);const L=50,B=34,T=26,R=12,W=g.w-L-R,H=g.h-T-B,X=x=>L+(x-o.x0)/(o.x1-o.x0)*W,Y=y=>T+H-(y-o.y0)/(o.y1-o.y0)*H;
+const tk=(a,b,n)=>{const q=nice((b-a)/n),r=[];for(let v=Math.ceil(a/q-1e-9)*q;v<=b+q*1e-6;v+=q)r.push(Math.abs(v)<q*1e-6?0:v);return r};
+for(const v of tk(o.x0,o.x1,Math.max(3,W/80))){line(g,[[X(v),T],[X(v),T+H]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),X(v),T+H+16,C.mute,'center',13)}
+for(const v of tk(o.y0,o.y1,4)){line(g,[[L,Y(v)],[L+W,Y(v)]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),L-6,Y(v)+4,C.mute,'right',13)}
+text(g,o.xl,L+W,g.h-3,C.white,'right',14);text(g,o.yl,8,16,C.white,'left',14);
+g.save();g.beginPath();g.rect(L,T-2,W+2,H+4);g.clip();for(const q of s)if(q.p.length)line(g,q.p.map(p=>p&&[X(p[0]),Y(p[1])]),q.c,q.w||2.2,q.d);g.restore();
+let x=g.w-R;for(const q of s.slice().reverse())if(q.n){text(g,q.n,x,16,q.c,'right',14,'700');x-=g.measureText(q.n).width+14}return{X,Y}}
+/* RK4 for y' = f(t, y) with y an array */
+const rk4=(f,t,y,h)=>{const a=f(t,y),b=f(t+h/2,y.map((v,i)=>v+h/2*a[i])),c=f(t+h/2,y.map((v,i)=>v+h/2*b[i])),d=f(t+h,y.map((v,i)=>v+h*c[i]));return y.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
+const span=(a,p=.08)=>{let l=Infinity,h=-Infinity;for(const v of a)if(isFinite(v)){if(v<l)l=v;if(v>h)h=v}if(!isFinite(l)||l===h){l=(isFinite(l)?l:0)-1;h=l+2}const d=(h-l)*p;return[l-d,h+d]};
+
+const k=8.99,NP=(x,y,q)=>({x,y,q});let Q=[],pr={x:.35,y:.3},G0={x:-.4,y:0,r:.25},sel=0,grab=null;
+const pres={Dipole:()=>[NP(-.4,0,4),NP(.4,0,-4)],Quadrupole:()=>[NP(-.35,.35,4),NP(.35,.35,-4),NP(.35,-.35,4),NP(-.35,-.35,-4)],Plates:()=>[...Array(9)].flatMap((_,i)=>[NP(-.6+i*.15,.25,1),NP(-.6+i*.15,-.25,-1)])};
+slider('q','Selected charge',-6,6,.5,4,'nC',()=>{if(Q[sel]){Q[sel].q=P.q;changed()}});slider('gr','Radius of the sphere',.05,.7,.01,.25,'m');check('ln','Field lines',1);check('eq','Equipotentials',1);
+for(const n in pres)button(n,()=>{Q=pres[n]();sel=0;setv('q',Q[0].q);changed()},n==='Dipole');button('Add +',()=>{Q.push(NP(0,.45,3));sel=Q.length-1;setv('q',3);changed()});button('Add −',()=>{Q.push(NP(0,-.45,-3));sel=Q.length-1;setv('q',-3);changed()});button('Remove',()=>{Q.splice(sel,1);sel=0;changed()});
+const g=canvas('main',.62,'Map of charges, field lines and equipotentials'),c=canvas('cut',.6,'Potential along the horizontal line through the probe'),fl=canvas('flux',.6,'Outward field around the Gaussian sphere');
+const at=(x,y,z=0)=>{let a=0,b=0,d=0,V=0;for(const p of Q){const X=x-p.x,Y=y-p.y,r2=X*X+Y*Y+z*z+1e-9,r=Math.sqrt(r2),f=k*p.q/r2/r;a+=f*X;b+=f*Y;d+=f*z;V+=k*p.q/r}return[a,b,d,V]};
+let S=1,cx=0,cy=0;const X=x=>cx+x*S,Y=y=>cy-y*S;let bg=document.createElement('canvas');
+function map(){S=g.h/1.9;cx=g.w/2;cy=g.h/2;const W=Math.ceil(g.w/4),H=Math.ceil(g.h/4);bg.width=W;bg.height=H;const b=bg.getContext('2d'),im=b.createImageData(W,H),F=new Float32Array((W+1)*(H+1));for(let j=0;j<=H;j++)for(let i=0;i<=W;i++)F[j*(W+1)+i]=at((i*4-cx)/S,(cy-j*4)/S)[3];
+for(let j=0;j<H;j++)for(let i=0;i<W;i++){const v=Math.tanh(F[j*(W+1)+i]/90),n=(j*W+i)*4,a=Math.abs(v);im.data[n]=v>0?10+190*a:10;im.data[n+1]=v>0?22+70*a:22+70*a;im.data[n+2]=v>0?58:58+190*a;im.data[n+3]=255}b.putImageData(im,0,0);g.imageSmoothingEnabled=true;g.drawImage(bg,0,0,W*4,H*4);
+if(P.eq){g.beginPath();for(const v of[-160,-80,-40,-20,-10,0,10,20,40,80,160])for(let j=0;j<H;j++)for(let i=0;i<W;i++){const a=F[j*(W+1)+i]-v,b2=F[j*(W+1)+i+1]-v,d=F[(j+1)*(W+1)+i+1]-v,e=F[(j+1)*(W+1)+i]-v,p=[];if(a*b2<0)p.push([i+a/(a-b2),j]);if(b2*d<0)p.push([i+1,j+b2/(b2-d)]);if(d*e<0)p.push([i+e/(e-d),j+1]);if(e*a<0)p.push([i,j+a/(a-e)]);if(p.length>1){g.moveTo(p[0][0]*4,p[0][1]*4);g.lineTo(p[1][0]*4,p[1][1]*4)}}g.strokeStyle='rgba(240,180,41,.75)';g.lineWidth=1.3;g.stroke()}
+if(P.ln){const seeds=Q.some(q=>q.q>0)?1:-1;for(const q of Q){if(q.q*seeds<=0)continue;const n=Math.max(4,Math.round(Math.abs(q.q)*4));for(let m=0;m<n;m++){const a=(m+.5)/n*2*Math.PI;let x=q.x+.022*Math.cos(a),y=q.y+.022*Math.sin(a);const pt=[[X(x),Y(y)]];for(let s=0;s<900;s++){const u=(x,y)=>{const e=at(x,y),n=Math.hypot(e[0],e[1])||1;return[e[0]/n*seeds,e[1]/n*seeds]},a1=u(x,y),h=.009,b1=u(x+h/2*a1[0],y+h/2*a1[1]);x+=h*b1[0];y+=h*b1[1];pt.push([X(x),Y(y)]);if(Math.abs(x)>2.2||Math.abs(y)>1.5||Q.some(r=>r.q*seeds<0&&Math.hypot(r.x-x,r.y-y)<.018))break}line(g,pt,'rgba(255,255,255,.72)',1.3);const w=pt[Math.min(26,pt.length-2)],z=pt[Math.min(27,pt.length-1)];if(w&&z){const L=Math.hypot(z[0]-w[0],z[1]-w[1])||1;arrow(g,w[0],w[1],(z[0]-w[0])/L*9*seeds,(z[1]-w[1])/L*9*seeds,C.white,1.3)}}}}}
+function gauss(){let s=0;const n=60,m=120,r=P.gr;for(let i=0;i<n;i++){const u=-1+(i+.5)*2/n,t=Math.sqrt(1-u*u);for(let j=0;j<m;j++){const a=(j+.5)/m*2*Math.PI,x=t*Math.cos(a),y=t*Math.sin(a),e=at(G0.x+r*x,G0.y+r*y,r*u);s+=e[0]*x+e[1]*y+e[2]*u}}return s/(n*m)*4*Math.PI*r*r}
+function changed(){clear(g);map();
+g.beginPath();g.arc(X(G0.x),Y(G0.y),P.gr*S,0,7);g.strokeStyle=C.green;g.lineWidth=2.5;g.setLineDash([8,6]);g.stroke();g.setLineDash([]);for(let i=0;i<24;i++){const a=i/24*2*Math.PI,x=G0.x+P.gr*Math.cos(a),y=G0.y+P.gr*Math.sin(a),e=at(x,y),m=Math.hypot(e[0],e[1]),L=26*Math.tanh(m/400);arrow(g,X(x),Y(y),e[0]/m*L,-e[1]/m*L,C.green,1.8)}dot(g,X(G0.x),Y(G0.y),5,C.green);
+Q.forEach((q,i)=>{const r=9+Math.abs(q.q)*1.1;dot(g,X(q.x),Y(q.y),r,q.q>=0?'#ff6b57':'#4f86ff');g.strokeStyle=i===sel?C.white:'transparent';g.lineWidth=2.5;g.stroke();text(g,q.q>0?'+':q.q<0?'−':'0',X(q.x),Y(q.y)+6,C.white,'center',18,'800')});
+const e=at(pr.x,pr.y),E=Math.hypot(e[0],e[1]),L=20+46*Math.tanh(E/500);arrow(g,X(pr.x),Y(pr.y),e[0]/E*L,-e[1]/E*L,C.gold,4);dot(g,X(pr.x),Y(pr.y),7,C.gold);text(g,'probe',X(pr.x)+11,Y(pr.y)-9,C.gold,'left',14,'800');line(g,[[0,Y(pr.y)],[g.w,Y(pr.y)]],'rgba(240,180,41,.35)',1,[4,6]);
+const wx=g.w/2/S,p=[...Array(400)].map((_,i)=>{const x=-wx+i/399*2*wx;return[x,at(x,pr.y)[3]]}),so=p.map(a=>Math.abs(a[1])).sort((a,b)=>a-b),mx=Math.max(20,Math.min(400,so[370]*1.3)),q=plot(c,[{p,c:C.gold}],{x0:-wx,x1:wx,y0:-mx,y1:mx,xl:'x (m)',yl:'V (V) along the dashed line'});dot(c,q.X(pr.x),q.Y(Math.max(-mx,Math.min(mx,e[3]))),6,C.white);
+const f=[...Array(181)].map((_,i)=>{const a=i*2*Math.PI/180,e=at(G0.x+P.gr*Math.cos(a),G0.y+P.gr*Math.sin(a));return[i*2,e[0]*Math.cos(a)+e[1]*Math.sin(a)]}),fy=span([0,...f.map(a=>Math.max(-4e3,Math.min(4e3,a[1])))]);plot(fl,[{p:f,c:C.green}],{x0:0,x1:360,y0:fy[0],y1:fy[1],xl:'angle around the sphere (°)',yl:'Outward E (N/C) on the sphere'});
+const F=gauss(),qi=Q.filter(q=>Math.hypot(q.x-G0.x,q.y-G0.y)<P.gr).reduce((s,q)=>s+q.q,0),ex=4*Math.PI*k*qi;readout({'E at the probe':sig(E)+' N/C','Parts of E, x and y':sig(e[0])+', '+sig(e[1]),'V at the probe':sig(e[3])+' V','Charge inside':sig(qi)+' nC','Flux, added up':sig(Math.abs(F)<.5?0:F,4)+' N·m²/C','q/ε₀':sig(ex,4)+' N·m²/C'})}
+const el=$('#main'),pos=v=>{const b=el.getBoundingClientRect();return[(v.clientX-b.left-cx)/S,(cy-(v.clientY-b.top))/S]};
+el.onpointerdown=v=>{const[x,y]=pos(v),n=(p,r)=>Math.hypot(p.x-x,p.y-y)<r;const i=Q.findIndex(q=>n(q,.07));if(i>=0){sel=i;grab=Q[i];setv('q',grab.q)}else if(n(pr,.07))grab=pr;else if(n(G0,.07)||Math.abs(Math.hypot(G0.x-x,G0.y-y)-P.gr)<.04)grab=G0;else{pr.x=x;pr.y=y;grab=pr}el.setPointerCapture(v.pointerId);changed()};
+let q2=0;el.onpointermove=v=>{if(!grab)return;const[x,y]=pos(v);grab.x=x;grab.y=Math.max(-.93,Math.min(.93,y));if(!q2)q2=requestAnimationFrame(()=>{q2=0;changed()})};el.onpointerup=el.onpointercancel=()=>grab=null;
+Q=pres.Dipole();
+
+
+let last=0;const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused&&window.frame)frame(dt);requestAnimationFrame(loop)};
+let tid;const re=()=>{Object.values(cv).forEach(g=>g.fit());changed('resize');clearTimeout(tid);tid=setTimeout(()=>parent!==window&&parent.postMessage(JSON.stringify({subject:'lti.frameResize',height:Math.ceil(document.body.scrollHeight)+20}),'*'),120)};
+new ResizeObserver(re).observe($('.stage'));$('details').addEventListener('toggle',re);changed('start');requestAnimationFrame(loop);
+</script></body></html>

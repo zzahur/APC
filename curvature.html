@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Curvature Lab</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;700;800&display=swap"><style>*{box-sizing:border-box;margin:0}:root{--navy:#071338;--deep:#0d1f55;--gold:#f0b429;--sky:#8fd0f7;--mute:#b9c6e6;--line:rgba(255,255,255,.16)}
+body{font:400 16px/1.45 "Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;background:var(--navy);color:#fff;-webkit-font-smoothing:antialiased}
+header{padding:16px clamp(14px,2.4vw,24px) 10px}h1{font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em}header p{color:var(--mute);max-width:70ch;margin-top:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:14px;padding:0 clamp(14px,2.4vw,24px) 14px}
+.stage{min-width:0;display:grid;gap:10px;align-content:start}canvas{display:block;width:100%;background:#040b24;touch-action:none}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+aside{display:grid;gap:12px;align-content:start}.c label{display:flex;justify-content:space-between;gap:8px;font-size:15px}.c output{font-weight:700;color:var(--sky);white-space:nowrap}
+input[type=range]{width:100%;height:28px;accent-color:var(--gold);background:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px}button,select{font:700 15px/1.2 inherit;font-family:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.4);min-height:44px;padding:8px 14px;cursor:pointer}button:hover{background:rgba(255,255,255,.24)}button.go{background:var(--gold);color:#0c1733;border-color:var(--gold)}button[aria-pressed=true]{background:#dce8f7;color:#0c1733}select{width:100%;background:#0d1f55}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}.chk input{width:20px;height:20px;accent-color:var(--gold)}
+dl.read{display:grid;grid-template-columns:1fr auto;gap:5px 12px;border-top:3px solid var(--gold);background:var(--deep);padding:11px 13px;font-size:15px}dt{color:var(--mute)}dd{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+details{margin:0 clamp(14px,2.4vw,24px) 18px;background:#fff;color:#0c1733}summary{padding:13px 18px;font-weight:700;cursor:pointer;font-size:17px;color:#102a6e}details>div{padding:0 18px 16px;max-width:76ch}details p{margin:8px 0}details ol{padding-left:22px}details li{margin:6px 0}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}}</style></head><body>
+<header><h1>Curvature Lab</h1><p>Every point on a path has a circle that fits it best. Drag the time slider and watch how acceleration bends the path.</p></header>
+<main><div class="stage"><canvas id="main"></canvas><div class="two"><canvas id="hodo"></canvas><canvas id="rho"></canvas></div></div><aside><div class="btns" id="btns"></div><div id="ctl" style="display:grid;gap:8px"></div><dl class="read" id="read" aria-live="off"></dl></aside></main>
+<details><summary>The physics, and what to investigate</summary><div><p>The part of the acceleration along the velocity, <strong>a<sub>t</sub></strong>, changes the speed. The part across it, <strong>a<sub>n</sub></strong>, turns the path. The osculating circle has radius ρ = v² / a<sub>n</sub>. Drag here is quadratic: a = −k v v⃗.</p>
+<ol><li>Set drag to zero. Find the launch angle that puts the center of the top circle exactly on the ground. Prove your answer.</li><li>The hodograph plots the tip of the velocity vector. With no drag it is a straight vertical line. Why? What does drag do to it?</li><li>Where on the path is ρ smallest? Is it still at the top once you add drag?</li><li>Find the launch angle of greatest range with k = 0.02. Is it more or less than 45°? Explain.</li></ol>
+</div></details>
+<script>
+const $=s=>document.querySelector(s),P={},cv={};let paused=false;
+const C={blue:'#6ea0ff',sky:'#8fd0f7',gold:'#f0b429',white:'#fff',mute:'#b9c6e6',line:'rgba(255,255,255,.18)',red:'#ff8f7a',green:'#7fe0b0'};
+const sig=(x,n=3)=>{if(!isFinite(x))return x>0?'∞':'-';if(x===0)return'0';const a=Math.abs(x);return a>=1e5||a<1e-3?x.toExponential(n-1).replace(/e([+-]\d+)/,(m,e)=>' × 10'+String(+e).replace(/[-\d]/g,c=>'⁰¹²³⁴⁵⁶⁷⁸⁹'[c]||'⁻')):(+x.toPrecision(n)).toString()};
+/* a slider: id, name, min, max, step, start value, unit */
+function slider(id,name,min,max,step,val,unit,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}<output id="o_${id}"></output></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}">`;$('#ctl').append(d);const i=d.querySelector('input'),f=q=>{P[id]=+i.value;d.querySelector('output').textContent=(+(+i.value).toPrecision(4))+(unit?(/^[°%]/.test(unit)?'':' ')+unit:'');if(q)(on||changed)(id)};i.oninput=()=>f(1);f(0);return i}
+const setv=(id,v)=>{const i=$('#'+id);i.value=v;P[id]=+i.value;const o=$('#o_'+id);o.textContent=o.textContent.replace(/^[-\d.]+/,+(+i.value).toPrecision(4))};
+function check(id,name,val,on){const l=document.createElement('label');l.className='chk';l.innerHTML=`<input type="checkbox" id="${id}"${val?' checked':''}>${name}`;$('#ctl').append(l);P[id]=!!val;l.firstChild.onchange=e=>{P[id]=e.target.checked;(on||changed)(id)}}
+function choose(id,name,opts,on){const d=document.createElement('div');d.className='c';d.innerHTML=`<label for="${id}">${name}</label><select id="${id}">${opts.map((o,i)=>`<option value="${i}">${o}</option>`)}</select>`;$('#ctl').append(d);P[id]=0;d.querySelector('select').onchange=e=>{P[id]=+e.target.value;(on||changed)(id)}}
+function button(t,f,go){let b=$('#btns');const e=document.createElement('button');e.textContent=t;if(go)e.className='go';e.onclick=()=>f(e);b.append(e);return e}
+function readout(o){$('#read').innerHTML=Object.entries(o).map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}
+/* a canvas that stays sharp: g.w and g.h are in page pixels */
+function canvas(id,ratio,label){const c=$('#'+id);c.setAttribute('role','img');c.setAttribute('aria-label',label);const g=c.getContext('2d');cv[id]=g;g.fit=()=>{const w=c.clientWidth,h=Math.round(Math.max(150,w*ratio)),k=Math.min(2,devicePixelRatio||1);c.style.height=h+'px';if(c.width!==Math.round(w*k)||c.height!==Math.round(h*k)){c.width=Math.round(w*k);c.height=Math.round(h*k)}g.setTransform(k,0,0,k,0,0);g.w=w;g.h=h};g.fit();return g}
+const clear=g=>{g.clearRect(0,0,g.w,g.h);g.lineJoin='round';g.lineCap='round'};
+const line=(g,p,c,w=2,d)=>{g.beginPath();p.forEach((q,i)=>i&&q?g.lineTo(q[0],q[1]):q&&g.moveTo(q[0],q[1]));g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.stroke();g.setLineDash([])};
+const dot=(g,x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill()};
+const text=(g,t,x,y,c=C.white,a='left',s=14,b='')=>{g.font=`${b} ${s}px "Nunito Sans","Avenir Next",sans-serif`;g.textAlign=a;g.fillStyle=c;g.fillText(t,x,y)};
+function arrow(g,x,y,dx,dy,c,w=2.5){const L=Math.hypot(dx,dy);if(L<3)return;const a=Math.atan2(dy,dx),h=Math.min(11,L*.5);line(g,[[x,y],[x+dx*(1-h/L*.7),y+dy*(1-h/L*.7)]],c,w);g.beginPath();g.moveTo(x+dx,y+dy);for(const s of[-.42,.42])g.lineTo(x+dx-h*Math.cos(a+s),y+dy-h*Math.sin(a+s));g.closePath();g.fillStyle=c;g.fill()}
+const nice=r=>{const p=10**Math.floor(Math.log10(r)),m=r/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p};
+/* a graph. s = [{p:[[x,y]..],c,w,d,n}], o = {x0,x1,y0,y1,xl,yl} */
+function plot(g,s,o){clear(g);const L=50,B=34,T=26,R=12,W=g.w-L-R,H=g.h-T-B,X=x=>L+(x-o.x0)/(o.x1-o.x0)*W,Y=y=>T+H-(y-o.y0)/(o.y1-o.y0)*H;
+const tk=(a,b,n)=>{const q=nice((b-a)/n),r=[];for(let v=Math.ceil(a/q-1e-9)*q;v<=b+q*1e-6;v+=q)r.push(Math.abs(v)<q*1e-6?0:v);return r};
+for(const v of tk(o.x0,o.x1,Math.max(3,W/80))){line(g,[[X(v),T],[X(v),T+H]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),X(v),T+H+16,C.mute,'center',13)}
+for(const v of tk(o.y0,o.y1,4)){line(g,[[L,Y(v)],[L+W,Y(v)]],v===0?'rgba(255,255,255,.45)':C.line,1);text(g,sig(v),L-6,Y(v)+4,C.mute,'right',13)}
+text(g,o.xl,L+W,g.h-3,C.white,'right',14);text(g,o.yl,8,16,C.white,'left',14);
+g.save();g.beginPath();g.rect(L,T-2,W+2,H+4);g.clip();for(const q of s)if(q.p.length)line(g,q.p.map(p=>p&&[X(p[0]),Y(p[1])]),q.c,q.w||2.2,q.d);g.restore();
+let x=g.w-R;for(const q of s.slice().reverse())if(q.n){text(g,q.n,x,16,q.c,'right',14,'700');x-=g.measureText(q.n).width+14}return{X,Y}}
+/* RK4 for y' = f(t, y) with y an array */
+const rk4=(f,t,y,h)=>{const a=f(t,y),b=f(t+h/2,y.map((v,i)=>v+h/2*a[i])),c=f(t+h/2,y.map((v,i)=>v+h/2*b[i])),d=f(t+h,y.map((v,i)=>v+h*c[i]));return y.map((v,i)=>v+h/6*(a[i]+2*b[i]+2*c[i]+d[i]))};
+const span=(a,p=.08)=>{let l=Infinity,h=-Infinity;for(const v of a)if(isFinite(v)){if(v<l)l=v;if(v>h)h=v}if(!isFinite(l)||l===h){l=(isFinite(l)?l:0)-1;h=l+2}const d=(h-l)*p;return[l-d,h+d]};
+
+let S=[],F=[];const G=9.8;
+const run=k=>{let y=[0,0,P.v*Math.cos(P.a*Math.PI/180),P.v*Math.sin(P.a*Math.PI/180)],t=0,o=[[0,...y]];const h=Math.max(.0005,2*y[3]/G/600);const f=(t,y)=>{const s=Math.hypot(y[2],y[3]);return[y[2],y[3],-k*s*y[2],-G-k*s*y[3]]};while(o.length<4000){const n=rk4(f,t,y,h);t+=h;if(n[1]<0){const q=y[1]/(y[1]-n[1]);y=y.map((v,i)=>v+q*(n[i]-v));o.push([t-h+q*h,...y]);break}y=n;o.push([t,...y])}return o};
+slider('v','Launch speed',5,60,.5,25,'m/s');slider('a','Launch angle',5,88,.1,54.7,'°');slider('k','Drag, k',0,.08,.001,0,'1/m');slider('u','Moment in flight',0,100,.1,50,'%',()=>draw());
+check('circ','Show the circle',1,()=>draw());check('ghost','Compare with no drag',1);
+const pb=button('Play',e=>{playing=!playing;if(playing&&P.u>=100)setv('u',0);e.textContent=playing?'Pause':'Play'},1);let playing=false;
+button('Go to the top',()=>{let j=0;S.forEach((s,i)=>{if(s[2]>S[j][2])j=i});setv('u',j/(S.length-1)*100);draw()});
+const m=canvas('main',.52,'Projectile path with its osculating circle'),h=canvas('hodo',.62,'Hodograph of the velocity'),r=canvas('rho',.62,'Radius of curvature against time');
+function changed(){S=run(P.k);F=run(0);draw()}
+const at=s=>{const[t,x,y,vx,vy]=s,v=Math.hypot(vx,vy),ax=-P.k*v*vx,ay=-G-P.k*v*vy,T=(ax*vx+ay*vy)/v,N=(vx*ay-vy*ax)/v;return{t,x,y,vx,vy,v,at:T,an:Math.abs(N),R:v*v/Math.abs(N),tx:vx/v,ty:vy/v}};
+function draw(){const q=at(S[Math.round(P.u/100*(S.length-1))]),W=P.ghost?F:S,xm=Math.max(...W.map(s=>s[1]),1),ym=Math.max(...W.map(s=>s[2]),1);clear(m);
+const s=Math.min((m.w-70)/xm,(m.h-70)/(ym*1.12)),ox=(m.w-xm*s)/2,oy=m.h-34,X=x=>ox+x*s,Y=y=>oy-y*s;m.fillStyle='#0d1f55';m.fillRect(0,oy,m.w,34);
+const st=nice(xm/6);for(let x=0;x<=xm+1e-9;x+=st){line(m,[[X(x),oy],[X(x),oy+6]],C.mute,1.5);text(m,sig(x)+' m',X(x),oy+22,C.mute,'center',13)}
+if(P.ghost&&P.k>0)line(m,F.map(p=>[X(p[1]),Y(p[2])]),C.mute,1.5,[5,6]);line(m,S.map(p=>[X(p[1]),Y(p[2])]),C.blue,3);
+if(P.circ&&q.R*s<2e4){const nx=q.ty,ny=-q.tx,cx=q.x+nx*q.R,cy=q.y+ny*q.R;m.beginPath();m.arc(X(cx),Y(cy),q.R*s,0,7);m.strokeStyle=C.gold;m.lineWidth=2;m.stroke();line(m,[[X(q.x),Y(q.y)],[X(cx),Y(cy)]],C.gold,1.2,[4,5]);dot(m,X(cx),Y(cy),4,C.gold)}
+const k=.9*Math.min(m.w,m.h)*.3/P.v,A=5;arrow(m,X(q.x),Y(q.y),q.vx*k,-q.vy*k,C.sky,3);arrow(m,X(q.x),Y(q.y),q.tx*q.at*A,-q.ty*q.at*A,C.green,3);arrow(m,X(q.x),Y(q.y),q.ty*q.an*A,q.tx*q.an*A,C.red,3);dot(m,X(q.x),Y(q.y),7,C.white);
+text(m,'velocity',12,20,C.sky,'left',14,'700');text(m,'aₜ, changes speed',78,20,C.green,'left',14,'700');text(m,'aₙ, turns the path',210,20,C.red,'left',14,'700');
+const vx=S.map(p=>p[3]),vy=S.map(p=>p[4]),a=span([0,...vx]),b=span([...vy,0]),c=plot(h,[{p:S.map(p=>[p[3],p[4]]),c:C.sky}],{x0:a[0],x1:a[1],y0:b[0],y1:b[1],xl:'vx (m/s)',yl:'vy (m/s): the hodograph'});dot(h,c.X(q.vx),c.Y(q.vy),6,C.white);
+const Z=S.map(at),top=Math.min(Math.max(...Z.map(z=>z.R)),4*Math.min(...Z.map(z=>z.R))+1),e=plot(r,[{p:Z.map(z=>[z.t,z.R]),c:C.gold}],{x0:0,x1:Z.at(-1).t,y0:0,y1:top*1.1,xl:'t (s)',yl:'ρ (m)'});dot(r,e.X(q.t),e.Y(Math.min(q.R,top*1.1)),6,C.white);
+readout({'Time':q.t.toFixed(2)+' s','Speed':q.v.toFixed(2)+' m/s','aₜ':q.at.toFixed(2)+' m/s²','aₙ':q.an.toFixed(2)+' m/s²','Radius ρ':sig(q.R,4)+' m','Height':q.y.toFixed(2)+' m','Range':S.at(-1)[1].toFixed(2)+' m'})}
+window.frame=dt=>{if(!playing)return;setv('u',Math.min(100,P.u+dt/Math.max(1.5,S.at(-1)[0])*100));if(P.u>=100){playing=false;pb.textContent='Play'}draw()};
+
+
+let last=0;const loop=t=>{const dt=Math.min(.05,(t-last)/1000||0);last=t;if(!paused&&window.frame)frame(dt);requestAnimationFrame(loop)};
+let tid;const re=()=>{Object.values(cv).forEach(g=>g.fit());changed('resize');clearTimeout(tid);tid=setTimeout(()=>parent!==window&&parent.postMessage(JSON.stringify({subject:'lti.frameResize',height:Math.ceil(document.body.scrollHeight)+20}),'*'),120)};
+new ResizeObserver(re).observe($('.stage'));$('details').addEventListener('toggle',re);changed('start');requestAnimationFrame(loop);
+</script></body></html>
