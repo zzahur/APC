@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AP Physics C: unit schedule</title>
+<!-- One page for every unit. Add the unit number to the address: apc-unit.html?unit=5 -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700;800&display=swap">
+<style>
+:root{--navy:#071338;--deep:#102a6e;--blue:#1f4fbf;--ink:#0c1733;--mute:#4c5876;--line:#c9d1e0}
+*{box-sizing:border-box;margin:0}
+body{font-family:"Nunito Sans","Avenir Next",Avenir,"Segoe UI",sans-serif;color:var(--ink);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.top{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;padding:0 0 10px;color:var(--mute)}
+.top b{color:var(--deep);font-size:18px;font-weight:800}
+table{width:100%;border-collapse:collapse}
+th{background:var(--deep);color:#fff;text-align:left;padding:9px 12px;font-weight:700}
+td{padding:9px 12px;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.d{width:104px;white-space:nowrap}.h{width:37%}
+.d b,.due b{font-weight:800}
+.d span{display:block;color:var(--mute);font-size:14px}
+.off td{background:#eef2f8;color:var(--mute);font-style:italic}.off .d b{font-weight:700}
+.now td{background:#dfeafc;border-bottom-color:#a9c4f2}.now .d{box-shadow:inset 5px 0 0 var(--blue)}.now .d span{color:var(--blue);font-weight:800}
+.p+.p,.p+.due,.due+.due{margin-top:4px}.note{font-size:14px;color:var(--mute);font-weight:700}
+.tag{display:inline-block;margin-left:8px;padding:1px 8px;font-size:13px;font-weight:800;color:#fff;background:var(--blue)}.tag.Test,.tag.Final{background:var(--navy)}.tag.Lab{background:#0e7c86}
+.res{font-size:14.5px;margin-top:4px}a{color:var(--blue);font-weight:700;text-underline-offset:2px}
+.msg{padding:18px;background:#eef2f8;color:var(--ink)}
+@media(max-width:560px){table,tbody,tr,td{display:block;width:auto}thead{position:absolute;left:-9999px}tr{border-bottom:1px solid var(--line);padding:0}td{border:0;padding:3px 12px}td.d,td.h{width:auto}td.d{padding-top:11px}.off td.h{display:none}.off td{padding-bottom:10px}.off td.d{padding-bottom:0}td.d span{display:inline;margin-left:8px}td:last-child{padding-bottom:12px}td.h:not(:empty)::before{content:"Homework and due";display:block;font-size:14px;font-weight:800;color:var(--deep);margin-top:4px}}
+</style>
+<script src="apc-settings.js"></script>
+</head>
+<body>
+<div id="box"><p class="msg">Loading the schedule...</p></div>
+<script>
+/* Reads the same Google Sheet as the weekly cards. The link lives in apc-settings.js.
+   How each unit finds its days:
+   - It starts on the day whose CW begins with "Unit 5:", or else on the day after the last unit's test.
+   - It ends the day before the next unit starts. Before a long gap, it ends on Test Corrections day.
+   - To choose the days yourself, add a column named Unit to the Sheet and type the unit number beside each day. */
+const SHEET = (String(window.APC_SHEET || '').match(/\/d\/([\w-]{20,})/) || [])[1] || '';
+const TABS = ['APC Fall Calendar', 'APC Spring Calendar'];
+const REFRESH_MINUTES = 5;
+const Q = new URLSearchParams(location.search), UNIT = parseInt(Q.get('unit'), 10) || 0;
+/* A saved copy from December 24, 2026. It shows only when the Sheet can't be reached. */
+const SAVED = [
+[[2026, 7, 10], "", "Unit 1: Intro Class Activity", "Sign Syllabus", "Canvas", "", "", "", ""],
+[[2026, 7, 11], "", "Kinematics I", "", "", "", "", "", ""],
+[[2026, 7, 12], "Late Start", "Motion Graphs Activity", "", "", "", "", "", ""],
+[[2026, 7, 13], "", "Kinematics II", "U1 Problem Set I", "Paper", "", "Simulator: Curvature Lab: https://zzahur.github.io/APC/curvature.html\nMIT 8.01 Classical Mechanics: https://ocw.mit.edu/courses/8-01sc-classical-mechanics-fall-2016/", "", ""],
+[[2026, 7, 14], "", "Kinematics III, Mastering Physics", "Mastering Physics Ch. 1 and 2", "Mastering Physics", "", "", "", ""],
+[[2026, 7, 17], "Odd Block", "U1 Lab 1: Non-Uniform Acceleration", "U1 Lab 1 report", "Canvas", "", "", "", ""],
+[[2026, 7, 18], "", "Finish Lab", "U1 Problem Set II", "Paper", "", "", "", ""],
+[[2026, 7, 19], "Late Start", "Quiz", "", "", "U1 Activity 1", "", "", ""],
+[[2026, 7, 20], "", "Relative Velocity", "Mastering Physics Ch. 3 and 4", "Mastering Physics", "", "", "", ""],
+[[2026, 7, 21], "Shortened Day", "Review", "Review: past AP free-response questions", "Paper", "", "", "", ""],
+[[2026, 7, 24], "", "Unit 1 Test", "Ch. 5 and 6 Summaries", "Canvas", "", "", "", ""],
+[[2026, 7, 25], "Odd Block", "Unit 2: Dynamics Intro", "", "", "", "", "", ""],
+[[2026, 7, 26], "Late Start", "Dynamics I, Build Parachute", "U2 Problem Set I", "Paper", "", "", "", ""],
+[[2026, 7, 27], "No Class: Even Block", "", "", "", "", "", "", ""],
+[[2026, 7, 28], "", "Test Parachutes, Dynamics II: Systems", "U2 Problem Set II", "Paper", "", "", "", ""],
+[[2026, 7, 31], "", "Test Corrections", "", "", "", "", "", ""],
+[[2026, 8, 1], "", "Dynamics III: Drag", "Mastering Physics Ch. 5", "Mastering Physics", "", "Simulator: Drag Lab: https://zzahur.github.io/APC/drag.html", "", ""],
+[[2026, 8, 2], "Late Start", "Dynamics IV: Friction", "U2 Problem Set III", "Paper", "", "", "", ""],
+[[2026, 8, 3], "", "Hoverboard, Intro Egg Helmet Project", "", "", "", "", "", ""],
+[[2026, 8, 4], "No School: Admissions Day", "", "", "", "", "", "", ""],
+[[2026, 8, 7], "No School: Labor Day", "", "", "", "", "", "", ""],
+[[2026, 8, 8], "", "U2 Lab 1: Rolling Friction", "Finish Lab", "Canvas", "", "", "", ""],
+[[2026, 8, 9], "Late Start", "Quiz", "", "", "", "", "", ""],
+[[2026, 8, 10], "", "Dynamics V: The Capstan, Jerk & Yank", "", "", "", "", "", ""],
+[[2026, 8, 11], "", "Movable Pulleys", "Mastering Physics Ch. 6 and 7", "Mastering Physics", "", "", "", ""],
+[[2026, 8, 14], "", "Pulley Activity (active note taking)", "", "", "", "", "", ""],
+[[2026, 8, 15], "", "Review", "Finish Activity", "Canvas", "", "", "", ""],
+[[2026, 8, 16], "Late Start", "Review", "Review: past AP free-response questions", "Paper", "", "", "", ""],
+[[2026, 8, 17], "", "Review", "", "", "", "", "", ""],
+[[2026, 8, 18], "", "Unit 2 Test", "", "", "", "", "", ""],
+[[2026, 8, 21], "No School: Floating Holiday", "", "", "", "", "", "", ""],
+[[2026, 8, 22], "", "Test Corrections", "", "", "", "", "", ""],
+[[2026, 8, 23], "Late Start", "Unit 3: Gravitational Potential Energy, Kinetic Energy, Work Integral", "", "", "", "", "", ""],
+[[2026, 8, 24], "", "Power, Work Done by Friction", "", "", "", "", "", ""],
+[[2026, 8, 25], "", "Work on Project", "U3 Problem Set I", "Paper", "", "", "", ""],
+[[2026, 8, 28], "", "Spring Force and Spring Potential Energy", "Mastering Physics Ch. 9 and 10", "Mastering Physics", "", "", "", ""],
+[[2026, 8, 29], "", "Quiz", "U3 Problem Set II", "Paper", "", "", "", ""],
+[[2026, 8, 30], "Late Start", "U3A1: Us up a ramp", "", "", "", "", "", ""],
+[[2026, 9, 1], "", "Drinking coconut water", "", "", "", "", "", ""],
+[[2026, 9, 2], "", "AP Review, Work on Project", "", "", "", "", "", ""],
+[[2026, 9, 5], "", "U3 Lab 1: Work Done by a Variable Force", "", "", "", "", "", ""],
+[[2026, 9, 6], "", "Conservative forces, Bouncy Balls Activity", "", "", "", "", "", ""],
+[[2026, 9, 7], "Late Start", "Linear Momentum, Collisions", "U3 Problem Set III", "Paper", "", "", "", ""],
+[[2026, 9, 8], "", "Impulse", "", "", "", "", "", ""],
+[[2026, 9, 9], "", "Egg Helmets Due", "", "", "", "", "", ""],
+[[2026, 9, 12], "", "2D Collisions, Systems of Particles", "", "", "", "", "", ""],
+[[2026, 9, 13], "", "Fan Car, Rocket science", "", "", "", "Simulator: Rocket Lab: https://zzahur.github.io/APC/rocket.html", "", ""],
+[[2026, 9, 14], "Late Start", "Work, Energy and Momentum (pop quiz xD)", "", "", "", "", "", ""],
+[[2026, 9, 15], "", "Center of Mass with Mass Densities", "", "", "", "", "", ""],
+[[2026, 9, 16], "", "U3 Lab: springs", "", "", "", "", "", ""],
+[[2026, 9, 19], "", "Review", "", "", "", "", "", ""],
+[[2026, 9, 20], "", "Unit 3 Test", "", "", "", "", "", ""],
+[[2026, 9, 21], "Late Start", "Unit 4: Stability", "", "", "", "", "", ""],
+[[2026, 9, 22], "", "Uniform Circular Motion", "", "", "", "", "", ""],
+[[2026, 9, 23], "", "Non-Uniform Circular Motion", "", "", "", "", "", ""],
+[[2026, 9, 26], "", "Test Corrections", "", "", "", "", "", ""],
+[[2026, 9, 27], "", "Banked Curves", "Mastering Physics Ch. 8", "Mastering Physics", "", "", "", ""],
+[[2026, 9, 28], "Late Start", "Quiz", "", "", "", "", "", ""],
+[[2026, 9, 29], "", "Torque, Cross Products", "", "", "", "", "", ""],
+[[2026, 9, 30], "", "Inertia Integrals I, Parallel-Axis Theorem", "", "", "", "", "", ""],
+[[2026, 10, 2], "", "Inertia Integrals II, Perpendicular-Axis Theorem", "", "", "", "", "", ""],
+[[2026, 10, 3], "", "U4 Lab 1: Finding Inertia", "", "", "", "", "", ""],
+[[2026, 10, 4], "Late Start", "Statics II, Rotating Systems", "", "", "", "", "", ""],
+[[2026, 10, 5], "", "More Practice", "", "", "", "", "", ""],
+[[2026, 10, 6], "", "Rotational Kinetic Energy and Angular Momentum", "Mastering Physics Ch. 12", "Mastering Physics", "", "", "", ""],
+[[2026, 10, 9], "", "Angular Momentum", "", "", "", "Simulator: Tumble Lab: https://zzahur.github.io/APC/tumble.html", "", ""],
+[[2026, 10, 10], "", "Review", "", "", "", "", "", ""],
+[[2026, 10, 11], "No School: Veterans’ Day", "", "", "", "", "", "", ""],
+[[2026, 10, 12], "", "Unit 4 Test", "", "", "", "", "", ""],
+[[2026, 10, 13], "", "Unit 5: Simple Harmonic Motion", "", "", "", "", "", ""],
+[[2026, 10, 16], "", "Test Corrections", "", "", "", "", "", ""],
+[[2026, 10, 17], "", "SHM Problem Solving", "Mastering Physics Ch. 15", "Mastering Physics", "", "Simulator: Phase Space Lab: https://zzahur.github.io/APC/phase.html", "", ""],
+[[2026, 10, 18], "Late Start", "Damping and Second-Order Differential Equations", "", "", "", "", "", ""],
+[[2026, 10, 19], "", "Quiz, Physical Pendulums", "", "", "", "", "", ""],
+[[2026, 10, 20], "", "Intro Q2 Project + Activity: Finding Veetah", "Finish Activity", "Canvas", "", "", "", ""],
+[[2026, 10, 23], "No School: Thanksgiving Break", "", "", "", "", "", "", ""],
+[[2026, 10, 24], "No School: Thanksgiving Break", "", "", "", "", "", "", ""],
+[[2026, 10, 25], "No School: Thanksgiving Break", "", "", "", "", "", "", ""],
+[[2026, 10, 26], "No School: Thanksgiving Break", "", "", "", "", "", "", ""],
+[[2026, 10, 27], "No School: Thanksgiving Break", "", "", "", "", "", "", ""],
+[[2026, 10, 30], "", "Gravitational Force and Orbital Speed", "", "", "", "", "", ""],
+[[2026, 11, 1], "", "Newton’s Shell Theorem", "", "", "", "", "", ""],
+[[2026, 11, 2], "Late Start", "Gravitational Potential Energy, Escape Speed, Black Holes", "", "", "", "", "", ""],
+[[2026, 11, 3], "", "Kepler’s Laws, Review", "", "", "", "Simulator: Orbit Lab: https://zzahur.github.io/APC/orbit.html", "", ""],
+[[2026, 11, 4], "", "Work on Project", "", "", "", "", "", ""],
+[[2026, 11, 7], "", "Review", "", "", "", "", "", ""],
+[[2026, 11, 8], "", "Unit 5 Test", "", "", "", "", "", ""],
+[[2026, 11, 9], "Late Start", "Test Corrections", "", "", "", "", "", ""],
+[[2026, 11, 10], "", "Practice FRQ", "Crack AP: Mechanics", "Canvas", "", "Past Mechanics free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-mechanics/exam/past-exam-questions", "", ""],
+[[2026, 11, 11], "", "Work on Project", "", "", "", "", "", ""],
+[[2026, 11, 14], "", "Finals Review", "", "", "", "", "", ""],
+[[2026, 11, 15], "", "Project Due", "", "", "", "", "", ""],
+[[2026, 11, 16], "Minimum Day", "Mechanics Final", "", "", "", "", "", ""],
+[[2026, 11, 17], "No Class: Finals for Periods 2 and 5", "", "", "", "", "", "", ""],
+[[2026, 11, 18], "No Class: Finals for Periods 1 and 6", "", "", "", "", "", "", ""],
+[[2026, 11, 21], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2026, 11, 22], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2026, 11, 23], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2026, 11, 24], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2026, 11, 25], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2026, 11, 28], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2026, 11, 29], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2026, 11, 30], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2026, 11, 31], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2027, 0, 1], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2027, 0, 4], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2027, 0, 5], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2027, 0, 6], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2027, 0, 7], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2027, 0, 8], "No School: Winter Break", "", "", "", "", "", "", ""],
+[[2027, 0, 11], "No School: Professional Development Day", "", "", "", "", "", "", ""],
+[[2027, 0, 12], "", "Unit 6: Electric Charge, Conductors and Insulators", "Ch. 22 and 23 Summaries", "Canvas", "", "", "", "Explain charge transfer, and sort materials by how charge moves in them."],
+[[2027, 0, 13], "Late Start", "Oil Drop: Millikan’s Pennies", "Finish activity", "", "", "", "", "Find a smallest unit from messy data."],
+[[2027, 0, 14], "", "Coulomb’s Law with Vectors", "U6 Problem Set I", "Paper", "", "MIT 8.02 Electricity and Magnetism: https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2019/", "", "Add electric forces as vectors."],
+[[2027, 0, 15], "", "Charging, Polarization and Grounding", "Mastering Physics Ch. 22 and 23", "Mastering Physics", "Ch. 22 and 23 Summaries", "", "", "Explain how a charged object attracts a neutral one."],
+[[2027, 0, 18], "No School: Martin Luther King Jr. Day", "", "", "", "", "", "", ""],
+[[2027, 0, 19], "", "Electric Field Integrals I: Line Charges", "", "", "", "Simulator: Field Lab: https://zzahur.github.io/APC/field.html", "", "Set up and evaluate a field integral for a line of charge."],
+[[2027, 0, 20], "Late Start", "Electric Field Integrals II: Rings and Disks", "U6 Problem Set II", "Paper", "U6 Problem Set I", "", "", "Build a disk out of rings."],
+[[2027, 0, 21], "", "U6 Activity: Balloons", "Finish activity", "", "", "", "", "Measure the charge on a balloon."],
+[[2027, 0, 22], "", "U6 Quiz 1 / Electric Dipoles", "Ch. 24 and 25 Summaries", "Canvas", "Mastering Physics Ch. 22 and 23, Sunday 1/24", "", "", "Find the torque and energy of a dipole in a field."],
+[[2027, 0, 25], "", "Electric Flux and Gauss’s Law I", "", "", "", "Simulator: Field Lab: https://zzahur.github.io/APC/field.html", "", "Calculate flux, and choose a useful Gaussian surface."],
+[[2027, 0, 26], "", "Gauss’s Law II: Cylinders, Planes and Conductors", "Mastering Physics Ch. 24", "Mastering Physics", "U6 Problem Set II", "MIT 8.02 Electricity and Magnetism: https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2019/", "", "Use symmetry to find the field of a charge distribution."],
+[[2027, 0, 27], "Late Start", "Gravitational Flux", "", "", "Ch. 24 and 25 Summaries", "", "", "Use Gauss’s law for gravity."],
+[[2027, 0, 28], "", "Electric Potential", "U6 Problem Set III", "Paper", "", "Yale Physics II lectures: https://oyc.yale.edu/physics/phys-201", "", "Find a potential difference by integrating the field."],
+[[2027, 0, 29], "", "Field from Potential: The Gradient", "Mastering Physics Ch. 25 and 26 (26.1 to 26.4)", "Mastering Physics", "Mastering Physics Ch. 24, Sunday 1/31", "Simulator: Field Lab: https://zzahur.github.io/APC/field.html", "", "Read a field from a map of equipotentials."],
+[[2027, 1, 1], "", "Potential Integrals, Potential Energy and the Electronvolt", "", "", "", "", "", "Find the potential of a continuous charge."],
+[[2027, 1, 2], "", "U6 Lab: Mapping Field and Potential", "U6 Lab report", "Canvas", "", "", "", "Map equipotentials and use them to find the field."],
+[[2027, 1, 3], "Late Start", "Electron Cannon", "", "", "", "", "", "Follow a charge through a potential difference."],
+[[2027, 1, 4], "", "AP Practice: Charged Shells", "Study for quiz", "", "U6 Problem Set III", "Past E&M free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-electricity-and-magnetism/exam/past-exam-questions", "", "Find charge, field and potential for nested conductors."],
+[[2027, 1, 5], "", "U6 Quiz 2 / The Photoelectric Effect", "", "", "U6 Lab report / Mastering Physics Ch. 25 and 26, Sunday 2/7", "", "", "Beyond the AP exam: use the electronvolt to test the photon model."],
+[[2027, 1, 8], "", "Review", "Review: past AP free-response questions", "", "", "Past E&M free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-electricity-and-magnetism/exam/past-exam-questions", "", ""],
+[[2027, 1, 9], "", "Unit 6 Test", "Ch. 27 and 28 Summaries", "Canvas", "", "", "", ""],
+[[2027, 1, 10], "Late Start", "Unit 7: Current, Drift Speed and Resistivity", "", "", "", "MIT 8.02 Electricity and Magnetism: https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2019/", "", "Connect current to the motion of electrons."],
+[[2027, 1, 11], "", "U7 Activity 1: Series, Parallel and Meters", "Finish activity", "", "", "", "", "Connect an ammeter and a voltmeter correctly."],
+[[2027, 1, 12], "", "Test Corrections", "", "", "", "", "", ""],
+[[2027, 1, 15], "No School: Presidents’ Day", "", "", "", "", "", "", ""],
+[[2027, 1, 16], "", "Current Splitter, Power", "U7 Problem Set I", "Paper", "Ch. 27 and 28 Summaries", "", "", "Find the power in each part of a circuit."],
+[[2027, 1, 17], "Late Start", "Complex Circuits, Internal Resistance", "Mastering Physics Ch. 27", "Mastering Physics", "", "", "", "Simplify a circuit in steps."],
+[[2027, 1, 18], "", "Kirchhoff’s Laws", "", "", "", "", "", "Write and solve loop and junction equations."],
+[[2027, 1, 19], "", "U7 Quiz 1 / Kirchhoff’s Lab, Day 1", "", "", "U6 Test Corrections / Mastering Physics Ch. 27, Sunday 2/21", "", "", "Test Kirchhoff’s laws with a multimeter."],
+[[2027, 1, 22], "", "Kirchhoff’s Lab, Day 2", "Kirchhoff’s Lab worksheet", "Canvas", "", "", "", ""],
+[[2027, 1, 23], "", "Wheatstone Bridge, Grounding, Shorts and Fuses", "", "", "", "", "", "Find when a bridge is balanced."],
+[[2027, 1, 24], "Late Start", "LEDs: Butterfly Activity", "", "", "U7 Problem Set I / Kirchhoff’s Lab worksheet", "", "", "Choose a resistor that protects an LED."],
+[[2027, 1, 25], "", "Capacitance from Gauss’s Law", "U7 Problem Set II", "Paper", "", "", "", "Derive the capacitance of plates, spheres and cylinders."],
+[[2027, 1, 26], "", "Capacitors in Series and Parallel, Stored Energy", "", "", "", "", "", "Find charge, voltage and energy in a capacitor network."],
+[[2027, 2, 1], "", "Dielectrics", "Mastering Physics Ch. 28, plus 26.5 to 26.7", "Mastering Physics", "", "", "", "Predict what changes when a dielectric goes in."],
+[[2027, 2, 2], "", "RC Circuits I", "", "", "", "Simulator: Transient Lab: https://zzahur.github.io/APC/transient.html", "", "Derive charge and current as functions of time."],
+[[2027, 2, 3], "Late Start", "RC Circuits II: Steady State and Two Loops", "", "", "", "Simulator: Transient Lab: https://zzahur.github.io/APC/transient.html", "", "Find a time constant when there are two resistors."],
+[[2027, 2, 4], "", "U7 Lab: Time Constants of RC Circuits", "U7 Lab report", "Canvas", "", "", "", "Measure a time constant three ways."],
+[[2027, 2, 5], "", "U7 Quiz 2 / Intro Mystery Circuit Project", "Circuit diagram", "", "U7 Problem Set II / Mastering Physics Ch. 28, Sunday 3/7", "", "", ""],
+[[2027, 2, 8], "", "Build Mystery Circuit", "", "", "", "", "", ""],
+[[2027, 2, 9], "", "Build Mystery Circuit", "", "", "U7 Lab report", "", "", ""],
+[[2027, 2, 10], "Late Start", "Mystery Circuit Investigation", "Review: past AP free-response questions", "", "Mystery Circuit", "Past E&M free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-electricity-and-magnetism/exam/past-exam-questions", "", "Work out a hidden circuit from its brightness changes."],
+[[2027, 2, 11], "", "Review", "Study for test", "", "", "Past E&M free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-electricity-and-magnetism/exam/past-exam-questions", "", ""],
+[[2027, 2, 12], "", "Unit 7 Test", "Ch. 29 and 30 Summaries", "Canvas", "", "", "", ""],
+[[2027, 2, 15], "", "Unit 8: Magnetic Force on a Moving Charge", "", "", "", "MIT 8.02 Electricity and Magnetism: https://ocw.mit.edu/courses/8-02-physics-ii-electricity-and-magnetism-spring-2019/", "", "Use the cross product to find a magnetic force."],
+[[2027, 2, 16], "", "Cyclotrons, Mass Spectrometers, Force on a Wire", "U8 Problem Set I", "Paper", "", "", "", "Follow a charge through crossed fields."],
+[[2027, 2, 17], "Late Start", "Test Corrections", "", "", "", "", "", ""],
+[[2027, 2, 18], "", "Physics Day at Magic Mountain", "Roller Coaster Analysis", "Canvas", "", "", "", ""],
+[[2027, 2, 19], "", "Torque on a Loop, Homopolar Motors", "", "", "Ch. 29 and 30 Summaries", "", "", "Find the torque on a current loop."],
+[[2027, 2, 22], "No School: Spring Break", "", "", "", "", "", "", ""],
+[[2027, 2, 23], "No School: Spring Break", "", "", "", "", "", "", ""],
+[[2027, 2, 24], "No School: Spring Break", "", "", "", "", "", "", ""],
+[[2027, 2, 25], "No School: Spring Break", "", "", "", "", "", "", ""],
+[[2027, 2, 26], "No School: Spring Break", "", "", "", "", "", "", ""],
+[[2027, 2, 29], "No School: Farm Workers’ Day (observed)", "", "", "", "", "", "", ""],
+[[2027, 2, 30], "", "The Biot–Savart Law", "", "", "Roller Coaster Analysis", "", "", "Integrate to find the field of a wire and a loop."],
+[[2027, 2, 31], "Late Start", "Ampère’s Law and Solenoids", "Mastering Physics Ch. 29", "Mastering Physics", "", "", "", "Use symmetry to find a magnetic field."],
+[[2027, 3, 1], "", "Helmholtz Coils and Magnetic Bottles", "", "", "", "Simulator: Magnetic Bottle Lab: https://zzahur.github.io/APC/bottle.html", "", "Combine fields, and explain a magnetic trap."],
+[[2027, 3, 2], "", "U8 Quiz 1 / Induction I: Faraday and Lenz", "", "", "U8 Problem Set I / U7 Test Corrections / Mastering Physics Ch. 29, Sunday 4/4", "", "", "Find the size and direction of an induced current."],
+[[2027, 3, 5], "", "Induction II: Motional emf", "U8 Problem Set II", "Paper", "", "", "", "Analyze a bar sliding on rails."],
+[[2027, 3, 6], "Odd Block", "Generators, AC and Transformers / U8 Lab Day", "", "", "", "", "", "Explain how a generator makes an alternating emf."],
+[[2027, 3, 7], "Late Start", "Induced Electric Fields", "Mastering Physics Ch. 30", "Mastering Physics", "", "", "", "Find an electric field that has no charges."],
+[[2027, 3, 8], "No Class: Even Block", "", "", "", "", "", "", ""],
+[[2027, 3, 9], "", "Inductors and RL Circuits", "", "", "", "Simulator: Transient Lab: https://zzahur.github.io/APC/transient.html", "", "Derive the current in an RL circuit."],
+[[2027, 3, 12], "Odd Block", "LC and LRC Circuits / AP Practice", "", "", "", "Past E&M free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-electricity-and-magnetism/exam/past-exam-questions", "", "Compare an LC circuit to a mass on a spring."],
+[[2027, 3, 13], "No Class: Even Block", "", "", "", "", "", "", ""],
+[[2027, 3, 14], "Late Start", "Maxwell’s Equations", "Study for quiz", "", "Mastering Physics Ch. 30", "", "", "Beyond the AP exam: find the speed of light in four equations."],
+[[2027, 3, 15], "Odd Block", "U8 Quiz 2 / Review", "Review: past AP free-response questions", "", "U8 Problem Set II", "Past E&M free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-electricity-and-magnetism/exam/past-exam-questions", "", ""],
+[[2027, 3, 16], "No Class: Even Block", "", "", "", "", "", "", ""],
+[[2027, 3, 19], "", "Unit 8 Test", "", "", "", "", "", ""],
+[[2027, 3, 20], "", "Mechanics Review: Units 1 to 3", "Crack AP: Mechanics", "Canvas", "", "Past Mechanics free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-mechanics/exam/past-exam-questions", "", ""],
+[[2027, 3, 21], "Late Start", "Test Corrections, Mechanics Review: Units 4 and 5", "", "", "", "Past Mechanics free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-mechanics/exam/past-exam-questions", "", ""],
+[[2027, 3, 22], "", "Mechanics Review: Timed Free Response", "", "", "", "Past Mechanics free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-mechanics/exam/past-exam-questions", "", ""],
+[[2027, 3, 23], "", "E&M Review: Timed Free Response", "Crack AP: E&M", "Canvas", "U8 Test Corrections", "Past E&M free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-electricity-and-magnetism/exam/past-exam-questions", "", ""],
+[[2027, 3, 26], "", "Semester Final, Day 1: Mechanics Multiple Choice", "", "", "", "", "", ""],
+[[2027, 3, 27], "", "Semester Final, Day 2: E&M Multiple Choice", "MyAP multiple-choice sets begin", "AP Classroom", "", "AP Classroom: https://myap.collegeboard.org/", "", ""],
+[[2027, 3, 28], "Late Start", "Go Over Multiple Choice", "MyAP multiple-choice set", "AP Classroom", "", "AP Classroom: https://myap.collegeboard.org/", "", ""],
+[[2027, 3, 29], "", "Semester Final, Day 3: Mechanics Free Response", "MyAP multiple-choice set", "AP Classroom", "", "AP Classroom: https://myap.collegeboard.org/", "", ""],
+[[2027, 3, 30], "", "Semester Final, Day 4: E&M Free Response", "Rest, then review Mechanics", "", "Crack AP: Mechanics and E&M", "Past Mechanics free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-mechanics/exam/past-exam-questions", "", ""],
+[[2027, 4, 3], "", "AP Physics C: Mechanics Exam, 8 a.m.", "Review E&M", "", "", "", "", "42 multiple-choice questions, 85 minutes. 4 free-response questions, 95 minutes."],
+[[2027, 4, 4], "", "E&M Review", "", "", "", "Past E&M free-response questions: https://apcentral.collegeboard.org/courses/ap-physics-c-electricity-and-magnetism/exam/past-exam-questions", "", ""],
+[[2027, 4, 5], "Late Start", "AP Physics C: E&M Exam, 12 p.m.", "", "", "", "", "", "42 multiple-choice questions, 85 minutes. 4 free-response questions, 95 minutes."],
+[[2027, 4, 6], "", "Debrief", "", "", "", "", "", ""],
+[[2027, 4, 7], "", "Intro to the Physics Game Design Project", "Game proposal", "Canvas", "", "", "", ""],
+[[2027, 4, 10], "", "The Mathematical Circle of Life, Episodes I and II", "", "", "", "", "", "Finite change and the differential."],
+[[2027, 4, 11], "", "Present Proposals", "", "", "Game proposal", "", "", ""],
+[[2027, 4, 12], "Late Start", "The Mathematical Circle of Life, Episode III", "", "", "", "", "", "Partial derivatives."],
+[[2027, 4, 13], "", "Work on Project", "", "", "", "", "", ""],
+[[2027, 4, 14], "", "Work on Project", "", "", "", "", "", ""],
+[[2027, 4, 17], "", "The Mathematical Circle of Life, Episode IV", "", "", "", "Simulator: Field Lab: https://zzahur.github.io/APC/field.html", "", "The gradient field."],
+[[2027, 4, 18], "", "The Mathematical Circle of Life, Episode V", "", "", "", "", "", "The Laplacian and how heat spreads."],
+[[2027, 4, 19], "Late Start", "Coding: Newton’s Method for Square Roots", "", "", "", "", "", "Write a short program that finds a root."],
+[[2027, 4, 20], "", "Work on Project", "", "", "", "", "", ""],
+[[2027, 4, 21], "", "QED, GUT and TOE", "", "", "", "", "", ""],
+[[2027, 4, 24], "", "Test Games, Collect Data", "", "", "", "", "", "Ten or more trials."],
+[[2027, 4, 25], "", "Improve Games", "", "", "", "", "", ""],
+[[2027, 4, 26], "Late Start", "Improve Games, Finish Report", "", "", "", "", "", ""],
+[[2027, 4, 27], "Minimum Day", "Period 3 Final: Game Day", "", "", "Final Project", "", "", ""],
+[[2027, 4, 28], "No Class: Finals for Periods 2 and 5", "", "", "", "", "", "", ""],
+[[2027, 4, 31], "No School: Memorial Day", "", "", "", "", "", "", ""],
+[[2027, 5, 1], "No Class: Finals for Periods 1 and 6", "", "", "", "", "", "", ""],
+[[2027, 5, 2], "Minimum Day", "Play Every Game", "", "", "", "", "", ""],
+[[2027, 5, 3], "Minimum Day", "Graduation!", "", "", "", "", "", ""]
+];
+const DAY = 864e5, D = (y, m, d) => new Date(y, m, d), box = document.getElementById('box');
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const today = () => { const q = /^(\d{4})-(\d+)-(\d+)$/.exec(Q.get('today') || ''); if (q) return D(+q[1], q[2] - 1, +q[3]); const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value])); return D(p.year, p.month - 1, p.day); };
+function ask(tab) {
+  return new Promise((ok, no) => {
+    const cb = 'cal' + Math.random().toString(36).slice(2), s = document.createElement('script'), end = f => v => { clearTimeout(t); s.remove(); setTimeout(() => delete window[cb], 0); f(v); }, t = setTimeout(end(no), 15000);
+    window[cb] = r => r && r.status !== 'error' && r.table ? end(ok)(r.table) : end(no)();
+    s.onerror = end(no);
+    s.src = `https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:json;responseHandler:${cb}&headers=1&sheet=${encodeURIComponent(tab)}&t=${Date.now()}`;
+    document.head.append(s);
+  });
+}
+function toDate(c) { if (!c || c.v == null) return null; let m = /^Date\((\d+),(\d+),(\d+)/.exec(c.v); if (m) return D(+m[1], +m[2], +m[3]); m = /^\s*(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/.exec(c.f || c.v); return m ? D(+m[3] < 100 ? 2000 + +m[3] : +m[3], m[1] - 1, +m[2]) : null; }
+function read(tb) {
+  const col = {}, out = []; tb.cols.forEach((c, i) => { const l = (c.label || '').trim().toLowerCase().replace(':', ''); if (l && !(l in col)) col[l] = i; });
+  const g = (r, ...n) => { for (const x of n) if (x in col) { const c = r.c[col[x]]; if (c && c.v != null) return String(c.f != null && typeof c.v !== 'string' ? c.f : c.v).trim(); } return ''; };
+  if (!('date' in col)) return out;
+  tb.rows.forEach(r => { const d = toDate(r.c[col.date]); if (d) out.push({ d, cw: g(r, 'cw', 'classwork'), hw: g(r, 'hw', 'homework'), res: g(r, 'resources', 'resource'), sch: g(r, 'schedule'), turn: g(r, 'turn in'), due: g(r, 'due'), unit: parseInt(g(r, 'unit').replace(/\D+/, ''), 10) || 0 }); });
+  return out;
+}
+const off = x => /^no\b/i.test(x.sch) || !x.cw;
+/* only "Unit 2 Test" or "Test" alone counts, so "Test Parachutes" is an ordinary day */
+const isTest = t => /^test$/i.test(t.trim()) || /\b(?:unit|u) ?\d+ test\b/i.test(t), isFix = t => /test corrections/i.test(t);
+/* the first and last class day of a unit */
+function starts(L) {
+  const S = {}, T = {}; let n = 0;
+  L.forEach(x => { const m = /^Unit (\d+):/i.exec(x.cw); if (m && !S[m[1]]) S[m[1]] = x.d; if (isTest(x.cw)) { const k = /\bU(?:nit)?\s*(\d+)/i.exec(x.cw); n = k ? +k[1] : n + 1; if (!T[n]) T[n] = x.d; } });
+  if (L.length && !S[1]) S[1] = L[0].d;
+  for (let u = 2; u <= 12; u++) if (!S[u] && T[u - 1]) { const x = L.find(x => x.d > T[u - 1] && !off(x)); if (x && T[u]) S[u] = x.d; }
+  return [S, T];
+}
+function pick(L, u) {
+  const own = L.filter(x => x.unit === u); if (own.length) return L.filter(x => x.d >= own[0].d && x.d <= own[own.length - 1].d && (!x.unit || x.unit === u));
+  const [S, T] = starts(L), a = S[u]; if (!a) return [];
+  let b = T[u]; const nx = S[u + 1];
+  if (nx && (!b || (nx - b) / DAY < 14)) b = new Date(+nx - 1); else if (b) { const f = L.find(x => x.d > b && (x.d - b) / DAY < 14 && isFix(x.cw)); if (f) b = f.d; }
+  if (!b) return [];
+  const R = L.filter(x => x.d >= a && x.d <= b); while (R.length && off(R[R.length - 1])) R.pop(); return R;
+}
+const link = t => esc(t).replace(/https?:\/\/[^\s,;]+[^\s,;.)]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https?:\/\/(www\.)?/, '').split(/[\/?#]/)[0]}</a>`);
+const resources = t => t.split(/\n+/).filter(s => s.trim()).map(l => { const m = /^(.*?):?\s*(https?:\/\/\S+)\s*$/.exec(l.trim()); return `<div>${m && m[1] ? `<a href="${esc(m[2])}" target="_blank" rel="noopener">${esc(m[1])}</a>` : link(l)}</div>`; }).join('');
+const tagOf = t => /\bfinal\b/i.test(t) ? 'Final' : isTest(t) ? 'Test' : /\bquiz\b/i.test(t) ? 'Quiz' : /\blabs?\b(?! guidelines| report)/i.test(t) ? 'Lab' : '';
+const long = d => MON[d.getMonth()] + ' ' + d.getDate();
+function draw(L, saved) {
+  const R = pick(L, UNIT), t = today(); let h;
+  if (!R.length) h = `<p class="msg">${UNIT ? `The Unit ${UNIT} schedule isn’t on the calendar yet.` : 'Add a unit number to the address, such as apc-unit.html?unit=5.'}</p>`;
+  else {
+    const n = R.filter(x => !off(x)).length;
+    h = `<div class="top"><b>${long(R[0].d)} to ${long(R[R.length - 1].d)}</b><span>${n} class days</span>${saved && SHEET ? '<span>Saved copy, the live calendar isn’t loading.</span>' : ''}</div><table><thead><tr><th class="d">Date</th><th>In class</th><th class="h">Homework and due</th></tr></thead><tbody>` + R.map(x => {
+      const now = +x.d === +t, o = off(x), date = `<td class="d"><b>${DOW[x.d.getDay()]} ${x.d.getMonth() + 1}/${x.d.getDate()}</b>${now ? '<span>Today</span>' : ''}</td>`;
+      if (o) return `<tr class="off${now ? ' now' : ''}"${now ? ' aria-current="date"' : ''}>${date}<td>${esc(/^no class/i.test(x.sch) ? 'No AP Physics today' : x.sch.replace(/^No School:\s*/i, '') || 'No class')}</td><td class="h"></td></tr>`;
+      const P = x.cw.replace(/^Unit \d+:\s*/i, '').split(/\s+\/\s+/).filter(Boolean), tg = tagOf(x.cw), k = Math.max(0, P.findIndex(p => tagOf(p) === tg));
+      return `<tr${now ? ' class="now" aria-current="date"' : ''}>${date}<td>${x.sch ? `<div class="note">${esc(x.sch)}</div>` : ''}${P.map((p, i) => `<div class="p">${link(p)}${tg && i === k ? `<span class="tag ${tg}">${tg}</span>` : ''}</div>`).join('')}${x.res ? `<div class="res">${resources(x.res)}</div>` : ''}</td><td class="h">${x.hw ? `<div class="p">${link(x.hw)}</div>` : ''}${x.due ? x.due.split(/\s+\/\s+/).map(q => `<div class="due"><b>Due:</b> ${link(q)}</div>`).join('') : ''}</td></tr>`;
+    }).join('') + '</tbody></table>';
+  }
+  if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; } fit();
+}
+let ready = false;
+async function load() {
+  let got = [];
+  if (SHEET) (await Promise.allSettled(TABS.map(ask))).forEach(x => { if (x.status === 'fulfilled') got.push(...read(x.value)); });
+  const live = got.length > 0; if (!live) { if (ready) return; got = SAVED.map(r => ({ d: D(...r[0]), sch: r[1], cw: r[2], hw: r[3], turn: r[4], due: r[5], res: r[6], unit: 0 })); }
+  ready = true; draw(got.filter(x => x.cw || x.hw || x.sch).sort((a, b) => a.d - b.d), !live);
+}
+/* tells Canvas how tall the table is, so there is no inner scroll bar */
+let last = 0;
+function fit() { const h = Math.ceil(box.getBoundingClientRect().height) + 4; if (h !== last && parent !== window) { last = h; parent.postMessage(JSON.stringify({ subject: 'lti.frameResize', height: h }), '*'); } }
+new ResizeObserver(fit).observe(box); addEventListener('load', () => { last = 0; fit(); setTimeout(() => { last = 0; fit(); }, 1500); });
+load(); setInterval(load, REFRESH_MINUTES * 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
